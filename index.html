@@ -319,7 +319,10 @@ function layout(){
   const mid=u=>u.l==null?null:u.l+width(u)/2;
   const bornY=u=>Math.min(...u.m.map(id=>+year(BY[id].born.date)||9999));
   const upKey=u=>mean(u.m.map(pX).filter(v=>v!=null));
-  const sortRow=(row,keyFn)=>{let last=-1e9;row.forEach((u,i)=>{const k=keyFn(u);u.key=k!=null?k:(mid(u)!=null?mid(u):last+1);last=u.key;u.i=i});
+  const sortRow=(row,keyFn)=>{row.forEach((u,i)=>{const k=keyFn(u);u.key=k!=null?k:mid(u);u.i=i});
+    /* anyone not yet placed and with nothing to go by sits beside their neighbour in the row */
+    const known=row.filter(u=>u.key!=null);row.forEach((u,i)=>{if(u.key!=null)return;let j=i-1;while(j>=0&&row[j].key==null)j--;
+      u.key=j>=0?row[j].key+1:(known.length?known[0].key-1-(row.length-i):i*400)});
     row.sort((a,b)=>a.key-b.key||bornY(a)-bornY(b)||a.i-b.i)};
   /* brothers and sisters stay together as a block; a couple joining two families sits where the blocks meet */
   const famKeys=u=>{const ks=[];for(const id of u.m){const ps=BY[id].parents.filter(q=>BY[q]);if(ps.length)ks.push('p:'+ps.slice().sort().join('|'));else{const sg=sibGroup(id);if(sg.length)ks.push('s:'+[id,...sg].sort()[0])}}return ks};
