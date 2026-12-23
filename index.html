@@ -68,8 +68,6 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 .canvas{position:absolute;left:0;top:0;transform-origin:0 0}
 .canvas svg{position:absolute;left:0;top:0;overflow:visible}
 .canvas path{fill:none;stroke:var(--green);stroke-width:2;opacity:.7}
-.canvas path.ended{stroke-dasharray:5 5}
-.canvas path.sib{stroke-dasharray:1 5;stroke-width:2.5;stroke-linecap:round}
 .card{position:absolute;width:164px;height:62px;display:flex;align-items:center;gap:9px;padding:0 10px;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);box-shadow:0 2px 0 var(--line);transition:transform .15s,border-color .15s}
 .card:hover{border-color:var(--green);transform:translateY(-2px)}
 .card b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-weight:700;font-size:13.5px;line-height:1.18;overflow:hidden;overflow-wrap:anywhere}
@@ -93,7 +91,7 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 </style>
 <main id="treeView">
   <div class="bar">
-    <div class="legend"><span><i></i>Partners &amp; children</span><span><i class="d"></i>Ended partnership</span><span><i class="s"></i>Siblings, parents not recorded</span><span class="note" id="sampleNote"></span></div>
+    <div class="legend"><span class="note" id="sampleNote"></span></div>
     <div class="zoom"><button class="btn" id="zOut" type="button" aria-label="Zoom out">−</button><button class="btn" id="zFit" type="button">Fit</button><button class="btn" id="zIn" type="button" aria-label="Zoom in">+</button></div>
   </div>
   <div class="vp" id="vp"><div class="sizer" id="sizer"><div class="canvas" id="canvas"></div></div></div>
@@ -288,6 +286,55 @@ async function downloadUpdate(all){const files=all===true?pendingUsed():pendingN
     for(const k of files)ents.push({name:k,data:new Uint8Array(await PEND[k].arrayBuffer())});
     save('family-tree-update.zip',makeZip(ents),'application/zip');LS.set('ft-dl',String(D.savedAt||0));const d=dled();files.forEach(k=>d.add(k));setDled(d);banner()}catch(e){toast('Could not build the download: '+e.message,5000)}}
 
+/* ---------- tree lines: shared by drawing and by the layout's crossing check ---------- */
+function familyLines(pos,quick){let paths='';
+  const fam={};
+  for(const p of D.people){const ps=p.parents.filter(q=>BY[q]);if(!ps.length)continue;const k=ps.slice().sort().join('|');(fam[k]||={ps,kids:[]}).kids.push(p.id)}
+  /* each family gets its own lane in the gap, so horizontal lines never run on top of each other */
+  const F=Object.values(fam).map(({ps,kids})=>{let ax,ay;const a=pos[ps[0]],b=ps[1]&&pos[ps[1]];
+    if(b&&a.y===b.y){ax=(a.x+b.x)/2+CW/2;ay=a.y+CH/2}else{const lo=b&&b.y>a.y?b:a;ax=lo.x+CW/2;ay=lo.y+CH}
+    const xs=kids.map(c=>pos[c].x+CW/2),top=Math.min(...kids.map(c=>pos[c].y));return {ax,ay,kids,xs,top,lo:Math.min(ax,...xs),hi:Math.max(ax,...xs)}});
+  /* a line to a child more than one generation down threads through the nearest gap between cards */
+  const rowCards={};for(const p of D.people)(rowCards[pos[p.id].y]||=[]).push(pos[p.id].x);
+  for(const k in rowCards)rowCards[k].sort((a,b)=>a-b);
+  const freeX=(y,x)=>{const L=rowCards[y]||[];if(!L.some(l=>x>l-6&&x<l+CW+6))return x;
+    const g=[L[0]-SG/2,L[L.length-1]+CW+SG/2];for(let i=1;i<L.length;i++){const w=L[i]-(L[i-1]+CW);if(w>UG+4)g.push(L[i-1]+CW+w/2)}
+    return g.reduce((b,v)=>Math.abs(v-x)<Math.abs(b-x)?v:b,g[0])};
+  const rowYs=Object.keys(rowCards).map(Number).sort((a,b)=>a-b);
+  F.forEach(f=>{f.mids=f.kids.map(c=>rowYs.filter(y=>y>=f.top&&y<pos[c].y));f.vx=f.xs.map((x,i)=>f.mids[i].length?freeX(f.mids[i][0],x):x);f.lo=Math.min(f.lo,...f.vx);f.hi=Math.max(f.hi,...f.vx)});
+  /* families whose lines overlap get their own heights, in the order that crosses least */
+  const gaps={};F.forEach(f=>(gaps[f.top]||=[]).push(f));
+  const xings=(A,B)=>{let c=0;const vs=[[A.ax,A.ay,A.by],...A.vx.map(x=>[x,A.by,A.top])];for(const [x,y1,y2] of vs)if(x>B.lo+1&&x<B.hi-1&&B.by>Math.min(y1,y2)+1&&B.by<Math.max(y1,y2)-1)c++;return c};
+  const perms=a=>a.length<2?[a]:a.flatMap((v,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(r=>[v,...r]));
+  for(const t in gaps){const L=gaps[t].sort((p,q)=>p.lo-q.lo),cl=[];
+    L.forEach(f=>{const c=cl[cl.length-1];if(c&&f.lo<c.hi+8){c.fs.push(f);c.hi=Math.max(c.hi,f.hi)}else cl.push({fs:[f],hi:f.hi})});
+    for(const {fs} of cl){const n=fs.length,step=Math.min(12,(RG-24)/n),place=o=>o.forEach((f,i)=>f.by=Math.round(+t-RG/2+(i-(n-1)/2)*step));
+      if(n===1){place(fs);continue}
+      let best=null,bs=1e9;for(const o of (n<=(quick?3:6)?perms(fs):[fs])){place(o);let sc=0;for(const A of o)for(const B of o)if(A!==B)sc+=xings(A,B);if(sc<bs){bs=sc;best=o}}
+      place(best)}}
+  for(const f of F){let d='';
+    f.kids.forEach((c,i)=>{const ky=pos[c].y,tx=f.xs[i],mids=f.mids[i];
+      if(!mids.length){d+=`M${tx} ${f.by}V${ky}`;return}
+      let x=f.vx[i];d+=`M${x} ${f.by}`;
+      mids.forEach((y,j)=>{const gy=y+CH+RG/2+6,nx=j+1<mids.length?freeX(mids[j+1],tx):tx;d+=`V${gy}H${nx}`;x=nx});
+      d+=`V${ky}`});
+    paths+=`<path d="M${f.ax} ${f.ay}V${f.by}M${f.lo} ${f.by}H${f.hi}${d}"/>`}
+  {const done=new Set(),pk=i=>BY[i].parents.filter(q=>BY[q]).sort().join('|');
+   for(const p of D.people){if(done.has(p.id)||!p.sibs.length)continue;const grp=[p.id,...sibGroup(p.id)];grp.forEach(i=>done.add(i));
+     if(pk(grp[0])&&grp.every(i=>pk(i)===pk(grp[0])))continue;
+     const rows={};grp.forEach(i=>(rows[pos[i].y]||=[]).push(pos[i].x+CW/2));
+     for(const y in rows){const xs=rows[y];if(xs.length<2)continue;const by=+y-16;
+       paths+=`<path class="sib" d="M${Math.min(...xs)} ${by}H${Math.max(...xs)}${xs.map(x=>`M${x} ${by}V${y}`).join('')}"/>`}}}
+  return paths}
+function countTangles(pos,paths){const segs=[];let pi=0;
+  for(const m of paths.matchAll(/d="([^"]*)"/g)){let x=0,y=0;for(const c of m[1].match(/[MVH][^MVH]*/g)||[]){const n=c.slice(1).trim().split(/\s+/).map(Number);
+    if(c[0]==='M'){x=n[0];y=n[1]}else if(c[0]==='V'){segs.push({v:1,x,a:Math.min(y,n[0]),b:Math.max(y,n[0]),pi});y=n[0]}else{segs.push({v:0,y,a:Math.min(x,n[0]),b:Math.max(x,n[0]),pi});x=n[0]}}pi++}
+  const Vs=segs.filter(s=>s.v),Hs=segs.filter(s=>!s.v),cards=Object.values(pos);let n=0;
+  for(const v of Vs)for(const h of Hs)if(v.pi!==h.pi&&v.x>h.a+1&&v.x<h.b-1&&h.y>v.a+1&&h.y<v.b-1)n++;
+  for(let i=0;i<Hs.length;i++)for(let j=i+1;j<Hs.length;j++){const p=Hs[i],q=Hs[j];if(p.pi!==q.pi&&Math.abs(p.y-q.y)<3&&Math.min(p.b,q.b)-Math.max(p.a,q.a)>4)n++}
+  for(const s of segs)for(const c of cards){const r=c.x+CW,bt=c.y+CH;if(s.v?(s.x>c.x+2&&s.x<r-2&&s.b>c.y+2&&s.a<bt-2):(s.y>c.y+2&&s.y<bt-2&&s.b>c.x+2&&s.a<r-2))n+=2}
+  return n}
+
 /* ---------- tree layout ---------- */
 const CW=164,CH=62,UG=18,SG=40,RG=86;
 function layout(){
@@ -342,9 +389,38 @@ function layout(){
   down(true);
   for(let k=0;k<4;k++){up(true);down(true)}
   for(let k=0;k<3;k++){up(false);down(false)}
+  /* last step: try moving each family block elsewhere in its generation, and keep moves that leave fewer crossings */
+  const curPos=()=>{const q={};P.forEach(p=>q[p.id]={x:X[p.id]-CW/2,y:g[p.id]*(CH+RG)});return q};
+  const score=()=>{const q=curPos();return countTangles(q,familyLines(q,true))};
+  const cap=Math.max(40,Math.min(600,Math.floor(150000/(P.length*P.length)))),late=()=>tries>cap;
+  const blocksOf=row=>{const par=row.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i])),seen={};
+    row.forEach((u,i)=>famKeys(u).forEach(k=>{if(k in seen)par[f(i)]=f(seen[k]);else seen[k]=i}));
+    const B=[];row.forEach((u,i)=>{const l=B[B.length-1];if(l&&f(row.indexOf(l[0]))===f(i))l.push(u);else B.push([u])});return B};
+  const snap=()=>rows.map(r=>r.map(u=>({u,m:u.m.slice()})));
+  const restore=S=>{S.forEach((r,G)=>{rows[G]=r.map(o=>{o.u.m=o.m.slice();return o.u})});for(let k=0;k<2;k++){up(false);down(false)}};
+  const settle=G=>{for(let H=G+1;H<rows.length;H++)sortDown(rows[H]);for(let k=0;k<2;k++){up(false);down(false)}};
+  let best=score(),tries=0;
+  /* first, try sending a family block to either edge together with all of its ancestors */
+  const rowOfU=new Map();rows.forEach((r,G)=>r.forEach(u=>rowOfU.set(u,G)));
+  for(let sweep=0;sweep<2&&best>0;sweep++){let moved=false;
+    for(let G=1;G<rows.length&&best>0;G++)for(const blk of blocksOf(rows[G])){if(best<=0||tries>600||late())break;
+      const ids=new Set(),st=blk.flatMap(u=>u.m);while(st.length){const id=st.pop();for(const q of BY[id].parents)if(BY[q]&&!ids.has(q)){ids.add(q);st.push(q)}}
+      for(const side of [0,1]){tries++;const S=snap();
+        rows.forEach((r,H)=>{const mv=H===G?r.filter(u=>blk.includes(u)):H<G?r.filter(u=>u.m.some(id=>ids.has(id))):[];if(!mv.length)return;
+          const rest=r.filter(u=>!mv.includes(u));rows[H]=side?[...rest,...mv]:[...mv,...rest]});
+        settle(G);const sc=score();if(sc<best){best=sc;moved=true;break}restore(S);best=Math.min(best,score())}}
+    if(!moved)break}
+  for(let sweep=0;sweep<3&&best>0;sweep++){let moved=false;
+    for(let G=0;G<rows.length&&best>0;G++){const B=blocksOf(rows[G]);if(B.length<2)continue;
+      for(let i=0;i<B.length&&best>0&&!late();i++)for(let j=0;j<B.length;j++){if(i===j||tries++>600||late())continue;
+        const S=snap(),order=B.slice();const [blk]=order.splice(i,1);order.splice(j,0,blk);
+        rows[G]=order.flat();settle(G);const sc=score();
+        if(sc<best){best=sc;moved=true;B.splice(0,B.length,...blocksOf(rows[G]));break}
+        restore(S);best=Math.min(best,score())}}
+    if(!moved)break}
   const L=Math.min(...P.map(p=>X[p.id]-CW/2));
   const pos={};P.forEach(p=>pos[p.id]={x:X[p.id]-L+30,y:g[p.id]*(CH+RG)+44});
-  const W=Math.max(...P.map(p=>pos[p.id].x))+CW/2+30,H=rows.length*(CH+RG)-RG+74;
+  const W=Math.max(...P.map(p=>pos[p.id].x))+CW+30,H=rows.length*(CH+RG)-RG+74;
   return {pos,W,H}
 }
 
@@ -355,43 +431,7 @@ function drawTree(){
   if(!D.people.length){LAY=null;$('#sizer').style.cssText='';cv.style.cssText='';
     cv.innerHTML=`<div class="empty" style="width:${vp.clientWidth-2}px;height:${vp.clientHeight-4}px"><div><h2>No one here yet</h2><p class="note">Start with yourself or the oldest ancestor you know, then add relatives from their page.</p><button class="btn pri edit" type="button" data-act="new">Add the first person</button></div></div>`;return}
   LAY=layout();const {pos,W,H}=LAY;let paths='';
-  const fam={};
-  for(const p of D.people){const ps=p.parents.filter(q=>BY[q]);if(!ps.length)continue;const k=ps.slice().sort().join('|');(fam[k]||={ps,kids:[]}).kids.push(p.id)}
-  /* each family gets its own lane in the gap, so horizontal lines never run on top of each other */
-  const F=Object.values(fam).map(({ps,kids})=>{let ax,ay;const a=pos[ps[0]],b=ps[1]&&pos[ps[1]];
-    if(b&&a.y===b.y){ax=(a.x+b.x)/2+CW/2;ay=a.y+CH/2}else{const lo=b&&b.y>a.y?b:a;ax=lo.x+CW/2;ay=lo.y+CH}
-    const xs=kids.map(c=>pos[c].x+CW/2),top=Math.min(...kids.map(c=>pos[c].y));return {ax,ay,kids,xs,top,lo:Math.min(ax,...xs),hi:Math.max(ax,...xs)}});
-  /* a line to a child more than one generation down threads through the nearest gap between cards */
-  const rowCards={};for(const p of D.people)(rowCards[pos[p.id].y]||=[]).push(pos[p.id].x);
-  for(const k in rowCards)rowCards[k].sort((a,b)=>a-b);
-  const freeX=(y,x)=>{const L=rowCards[y]||[];if(!L.some(l=>x>l-6&&x<l+CW+6))return x;
-    const g=[L[0]-SG/2,L[L.length-1]+CW+SG/2];for(let i=1;i<L.length;i++){const w=L[i]-(L[i-1]+CW);if(w>UG+4)g.push(L[i-1]+CW+w/2)}
-    return g.reduce((b,v)=>Math.abs(v-x)<Math.abs(b-x)?v:b,g[0])};
-  const rowYs=Object.keys(rowCards).map(Number).sort((a,b)=>a-b);
-  F.forEach(f=>{f.mids=f.kids.map(c=>rowYs.filter(y=>y>=f.top&&y<pos[c].y));f.vx=f.xs.map((x,i)=>f.mids[i].length?freeX(f.mids[i][0],x):x);f.lo=Math.min(f.lo,...f.vx);f.hi=Math.max(f.hi,...f.vx)});
-  /* families whose lines overlap get their own heights, in the order that crosses least */
-  const gaps={};F.forEach(f=>(gaps[f.top]||=[]).push(f));
-  const xings=(A,B)=>{let c=0;const vs=[[A.ax,A.ay,A.by],...A.vx.map(x=>[x,A.by,A.top])];for(const [x,y1,y2] of vs)if(x>B.lo+1&&x<B.hi-1&&B.by>Math.min(y1,y2)+1&&B.by<Math.max(y1,y2)-1)c++;return c};
-  const perms=a=>a.length<2?[a]:a.flatMap((v,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(r=>[v,...r]));
-  for(const t in gaps){const L=gaps[t].sort((p,q)=>p.lo-q.lo),cl=[];
-    L.forEach(f=>{const c=cl[cl.length-1];if(c&&f.lo<c.hi+8){c.fs.push(f);c.hi=Math.max(c.hi,f.hi)}else cl.push({fs:[f],hi:f.hi})});
-    for(const {fs} of cl){const n=fs.length,step=Math.min(12,(RG-24)/n),place=o=>o.forEach((f,i)=>f.by=Math.round(+t-RG/2+(i-(n-1)/2)*step));
-      if(n===1){place(fs);continue}
-      let best=null,bs=1e9;for(const o of (n<=6?perms(fs):[fs])){place(o);let sc=0;for(const A of o)for(const B of o)if(A!==B)sc+=xings(A,B);if(sc<bs){bs=sc;best=o}}
-      place(best)}}
-  for(const f of F){let d='';
-    f.kids.forEach((c,i)=>{const ky=pos[c].y,tx=f.xs[i],mids=f.mids[i];
-      if(!mids.length){d+=`M${tx} ${f.by}V${ky}`;return}
-      let x=f.vx[i];d+=`M${x} ${f.by}`;
-      mids.forEach((y,j)=>{const gy=y+CH+RG/2+6,nx=j+1<mids.length?freeX(mids[j+1],tx):tx;d+=`V${gy}H${nx}`;x=nx});
-      d+=`V${ky}`});
-    paths+=`<path d="M${f.ax} ${f.ay}V${f.by}M${f.lo} ${f.by}H${f.hi}${d}"/>`}
-  {const done=new Set(),pk=i=>BY[i].parents.filter(q=>BY[q]).sort().join('|');
-   for(const p of D.people){if(done.has(p.id)||!p.sibs.length)continue;const grp=[p.id,...sibGroup(p.id)];grp.forEach(i=>done.add(i));
-     if(pk(grp[0])&&grp.every(i=>pk(i)===pk(grp[0])))continue;
-     const rows={};grp.forEach(i=>(rows[pos[i].y]||=[]).push(pos[i].x+CW/2));
-     for(const y in rows){const xs=rows[y];if(xs.length<2)continue;const by=+y-16;
-       paths+=`<path class="sib" d="M${Math.min(...xs)} ${by}H${Math.max(...xs)}${xs.map(x=>`M${x} ${by}V${y}`).join('')}"/>`}}}
+  paths+=familyLines(pos);
   for(const u of D.unions){const a=pos[u.a],b=pos[u.b];if(!a||!b||a.y!==b.y)continue;
     paths+=`<path class="${u.ended?'ended':''}" d="M${Math.min(a.x,b.x)+CW} ${a.y+CH/2}H${Math.max(a.x,b.x)}"/>`}
   cv.style.width=W+'px';cv.style.height=H+'px';
