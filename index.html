@@ -334,7 +334,7 @@ function drawTree(){
   const busUse={};
   for(const k in fam){const {ps,kids}=fam[k];let ax,ay;
     const a=pos[ps[0]],b=ps[1]&&pos[ps[1]];
-    if(b&&a.y===b.y){ax=(a.x+b.x)/2;ay=a.y+CH/2}else{const lo=b&&b.y>a.y?b:a;ax=lo.x+CW/2;ay=lo.y+CH}
+    if(b&&a.y===b.y){ax=(a.x+b.x)/2+CW/2;ay=a.y+CH/2}else{const lo=b&&b.y>a.y?b:a;ax=lo.x+CW/2;ay=lo.y+CH}
     const top=Math.min(...kids.map(c=>pos[c].y));const n=busUse[top]=(busUse[top]||0)+1;const by_=top-RG/2+((n%3)-1)*9;
     const xs=kids.map(c=>pos[c].x+CW/2);
     paths+=`<path d="M${ax} ${ay}V${by_}M${Math.min(ax,...xs)} ${by_}H${Math.max(ax,...xs)}${kids.map(c=>`M${pos[c].x+CW/2} ${by_}V${pos[c].y}`).join('')}"/>`}
