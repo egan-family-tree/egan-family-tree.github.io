@@ -321,12 +321,19 @@ function layout(){
   const upKey=u=>mean(u.m.map(pX).filter(v=>v!=null));
   const sortRow=(row,keyFn)=>{let last=-1e9;row.forEach((u,i)=>{const k=keyFn(u);u.key=k!=null?k:(mid(u)!=null?mid(u):last+1);last=u.key;u.i=i});
     row.sort((a,b)=>a.key-b.key||bornY(a)-bornY(b)||a.i-b.i)};
+  /* brothers and sisters stay together as a block; a couple joining two families sits where the blocks meet */
+  const famKeys=u=>{const ks=[];for(const id of u.m){const ps=BY[id].parents.filter(q=>BY[q]);if(ps.length)ks.push('p:'+ps.slice().sort().join('|'));else{const sg=sibGroup(id);if(sg.length)ks.push('s:'+[id,...sg].sort()[0])}}return ks};
+  const sortDown=row=>{sortRow(row,upKey);const par=row.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i])),seen={};
+    row.forEach((u,i)=>famKeys(u).forEach(k=>{if(k in seen)par[f(i)]=f(seen[k]);else seen[k]=i}));
+    const comp={};row.forEach((u,i)=>(comp[f(i)]||=[]).push(u));
+    const C=Object.values(comp).map(us=>({us,key:mean(us.map(u=>u.key))})).sort((a,b)=>a.key-b.key);
+    row.splice(0,row.length,...C.flatMap(c=>c.us))};
   /* a partner who married in goes on the far side, so their spouse stays next to brothers and sisters */
   const orient=u=>{if(u.m.length!==2)return;const a=pX(u.m[0]),b=pX(u.m[1]);
     if(a!=null&&b!=null){if(a>b)u.m.reverse();return}
     if(a==null&&b==null)return;const anchor=a!=null?a:b,c=mid(u)!=null?mid(u):u.want;
     if((a!=null)!==(anchor<=c))u.m.reverse()};
-  const down=(reorder)=>{for(let G=1;G<rows.length;G++){if(reorder)sortRow(rows[G],upKey);rows[G].forEach(u=>{const v=upKey(u);u.want=v==null?(mid(u)!=null?mid(u):u.key):v});pack(rows[G]);rows[G].forEach(orient);pack(rows[G])}};
+  const down=(reorder)=>{for(let G=1;G<rows.length;G++){if(reorder)sortDown(rows[G]);rows[G].forEach(u=>{const v=upKey(u);u.want=v==null?(mid(u)!=null?mid(u):u.key):v});pack(rows[G]);rows[G].forEach(orient);pack(rows[G])}};
   const up=(reorder)=>{for(let G=rows.length-2;G>=0;G--){if(reorder)sortRow(rows[G],cX);rows[G].forEach(u=>{const v=cX(u);u.want=v==null?mid(u):v});pack(rows[G]);rows[G].forEach(orient);pack(rows[G])}};
   rows[0].forEach((u,i)=>u.want=i*400);pack(rows[0]);
   down(true);
