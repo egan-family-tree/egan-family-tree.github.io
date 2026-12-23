@@ -504,7 +504,7 @@ function drawArtifacts(){const v=$('#artView');
   v.innerHTML=`<section class="hero band" style="background:var(--soft);border-bottom:1px solid var(--line)"><div class="wrap">
     <a class="back" href="#tree">← Back to the tree</a>
     <div class="ahead"><h2>Archive</h2><button class="btn pri edit" type="button" data-act="addArt">+ Add to archive</button></div>
-    <p class="life" style="margin:0">Photos, letters, certificates and other records. Tag people to show an item on their page.</p>
+    <p class="life" style="margin:0">Photographs, newspaper cuttings, freedoms of the boroughs, lifetime achievement awards and other records. Tag people to link an item on their page.</p>
     <div class="afil"><input type="search" id="afq" placeholder="Search titles and notes" aria-label="Search the archive" value="${esc(AF.q)}">
       <select id="afwho" aria-label="Person"><option value="">Everyone</option>${D.people.slice().sort((a,b)=>fullName(a).localeCompare(fullName(b))).map(p=>`<option value="${esc(p.id)}" ${AF.who===p.id?'selected':''}>${esc(fullName(p))}</option>`).join('')}</select>
       <select id="aftype" aria-label="Type"><option value="">All types</option><option value="image" ${AF.type==='image'?'selected':''}>Images</option><option value="pdf" ${AF.type==='pdf'?'selected':''}>PDFs</option></select></div>
