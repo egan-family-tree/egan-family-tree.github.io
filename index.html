@@ -69,6 +69,7 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 .canvas svg{position:absolute;left:0;top:0;overflow:visible}
 .canvas path{fill:none;stroke:var(--green);stroke-width:2;opacity:.7}
 .canvas path.ended{stroke-dasharray:5 5}
+.canvas path.sib{stroke-dasharray:1 5;stroke-width:2.5;stroke-linecap:round}
 .card{position:absolute;width:164px;height:62px;display:flex;align-items:center;gap:9px;padding:0 10px;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);box-shadow:0 2px 0 var(--line);transition:transform .15s,border-color .15s}
 .card:hover{border-color:var(--green);transform:translateY(-2px)}
 .card b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-weight:700;font-size:13.5px;line-height:1.18;overflow:hidden;overflow-wrap:anywhere}
@@ -83,7 +84,7 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 .empty h2{font-size:28px;margin-bottom:8px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);align-items:center}
 .legend i{display:inline-block;width:26px;border-top:2px solid var(--green);vertical-align:middle;margin-right:6px}
-.legend i.d{border-top-style:dashed}
+.legend i.d{border-top-style:dashed}.legend i.s{border-top-style:dotted;border-top-width:3px}
 .index{columns:240px;column-gap:32px}
 .index section{break-inside:avoid;margin-bottom:18px}
 .index h3{font-size:20px;color:var(--green);border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:6px}
@@ -92,7 +93,7 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 </style>
 <main id="treeView">
   <div class="bar">
-    <div class="legend"><span><i></i>Partners &amp; children</span><span><i class="d"></i>Ended partnership</span><span class="note" id="sampleNote"></span></div>
+    <div class="legend"><span><i></i>Partners &amp; children</span><span><i class="d"></i>Ended partnership</span><span><i class="s"></i>Siblings, parents not recorded</span><span class="note" id="sampleNote"></span></div>
     <div class="zoom"><button class="btn" id="zOut" type="button" aria-label="Zoom out">−</button><button class="btn" id="zFit" type="button">Fit</button><button class="btn" id="zIn" type="button" aria-label="Zoom in">+</button></div>
   </div>
   <div class="vp" id="vp"><div class="sizer" id="sizer"><div class="canvas" id="canvas"></div></div></div>
@@ -202,7 +203,7 @@ let D={title:'Family tree',people:[],unions:[]},PUB=null,LOADED=false;
 let RO=false;
 
 
-function norm(){D.people=D.people||[];D.unions=D.unions||[];D.artifacts=(Array.isArray(D.artifacts)?D.artifacts:[]).filter(a=>a&&fileOk(a.file));for(const a of D.artifacts){a.id=String(a.id||uid());a.tags=(Array.isArray(a.tags)?a.tags:[]).map(String);a.type=a.type==='pdf'?'pdf':'image';a.title=a.title||'';a.date=a.date||'';a.notes=a.notes||''}for(const p of D.people){if(p.first==null){const g=String(p.given||'').trim().split(/\s+/).filter(Boolean);p.first=g.shift()||'';p.middle=g.join(' ')}p.middle=p.middle||'';delete p.given;p.parents=(p.parents||[]).filter(Boolean);p.born=p.born||{date:'',place:''};p.died=p.died||{date:'',place:''}}}
+function norm(){D.people=D.people||[];D.unions=D.unions||[];D.artifacts=(Array.isArray(D.artifacts)?D.artifacts:[]).filter(a=>a&&fileOk(a.file));for(const a of D.artifacts){a.id=String(a.id||uid());a.tags=(Array.isArray(a.tags)?a.tags:[]).map(String);a.type=a.type==='pdf'?'pdf':'image';a.title=a.title||'';a.date=a.date||'';a.notes=a.notes||''}for(const p of D.people){if(p.first==null){const g=String(p.given||'').trim().split(/\s+/).filter(Boolean);p.first=g.shift()||'';p.middle=g.join(' ')}p.middle=p.middle||'';delete p.given;p.parents=(p.parents||[]).filter(Boolean);p.sibs=(Array.isArray(p.sibs)?p.sibs:[]).map(String).filter(x=>x!==p.id);p.born=p.born||{date:'',place:''};p.died=p.died||{date:'',place:''}}}
 norm();
 /* editing happens in this browser only, then data.json is downloaded and uploaded to GitHub */
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -261,7 +262,11 @@ const parentsOf=p=>p.parents.map(i=>BY[i]).filter(Boolean);
 const childrenOf=id=>D.people.filter(c=>c.parents.includes(id)).sort((a,b)=>(year(a.born.date)||9999)-(year(b.born.date)||9999));
 const unionsOf=id=>D.unions.filter(u=>(u.a===id||u.b===id)&&BY[u.a]&&BY[u.b]);
 const other=(u,id)=>u.a===id?u.b:u.a;
-function siblingsOf(p){if(!p.parents.length)return[];return D.people.filter(q=>q.id!==p.id&&q.parents.some(x=>p.parents.includes(x))).map(q=>({q,half:!(q.parents.length===p.parents.length&&q.parents.every(x=>p.parents.includes(x)))})).sort((a,b)=>(year(a.q.born.date)||9999)-(year(b.q.born.date)||9999))}
+/* brothers and sisters linked directly, for when their parents aren't in the tree */
+function sibGroup(id){const out=new Set([id]),st=[id];while(st.length){const c=st.pop();for(const x of (BY[c]&&BY[c].sibs)||[])if(BY[x]&&!out.has(x)){out.add(x);st.push(x)}}out.delete(id);return [...out]}
+function siblingsOf(p){const L=p.parents.length?D.people.filter(q=>q.id!==p.id&&q.parents.some(x=>p.parents.includes(x))).map(q=>({q,half:!(q.parents.length===p.parents.length&&q.parents.every(x=>p.parents.includes(x)))})):[];
+  for(const id of sibGroup(p.id))if(!L.some(o=>o.q.id===id))L.push({q:BY[id],half:false});
+  return L.sort((a,b)=>(year(a.q.born.date)||9999)-(year(b.q.born.date)||9999))}
 const word=(p,f,m,n)=>p.sex==='F'?f:p.sex==='M'?m:n;
 const uid=()=>'p'+Math.random().toString(36).slice(2,9);
 const href=p=>'#person-'+p.id;
@@ -291,6 +296,7 @@ function layout(){
   for(let it=0;it<80;it++){let ch=0;
     for(const p of P)for(const q of p.parents)if(BY[q]&&g[p.id]<g[q]+1){g[p.id]=g[q]+1;ch=1}
     for(const u of D.unions){if(!BY[u.a]||!BY[u.b])continue;const m=Math.max(g[u.a],g[u.b]);if(g[u.a]!==m||g[u.b]!==m){g[u.a]=g[u.b]=m;ch=1}}
+    for(const p of P)for(const q of p.sibs){if(!BY[q])continue;const m=Math.max(g[p.id],g[q]);if(g[p.id]!==m||g[q]!==m){g[p.id]=g[q]=m;ch=1}}
     for(const p of P){if(p.parents.some(q=>BY[q])||!kids[p.id])continue;const t=Math.min(...kids[p.id].map(c=>g[c]))-1;if(t>g[p.id]){g[p.id]=t;ch=1}}
     if(!ch)break}
   const mn=Math.min(0,...Object.values(g));for(const k in g)g[k]-=mn;
@@ -306,19 +312,29 @@ function layout(){
   const pack=row=>{let r=-1e9;for(const u of row){const w=width(u);let l=u.want-w/2;if(l<r+SG)l=r+SG;u.l=l;r=l+w}
     const off=row.reduce((s,u)=>s+(u.l+width(u)/2-u.want),0)/(row.length||1);row.forEach(u=>{u.l-=off;u.m.forEach((id,i)=>X[id]=u.l+i*(CW+UG)+CW/2)})};
   const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
-  const pX=id=>mean(BY[id].parents.filter(q=>X[q]!=null).map(q=>X[q]));
+  const pX=id=>{const v=mean(BY[id].parents.filter(q=>X[q]!=null).map(q=>X[q]));if(v!=null||BY[id].parents.some(q=>BY[q]))return v;
+    const s=sibGroup(id).filter(q=>X[q]!=null);return s.length?mean([X[id]!=null?X[id]:mean(s.map(q=>X[q])),...s.map(q=>X[q])]):null};
   const cX=u=>mean(u.m.flatMap(id=>(kids[id]||[]).map(c=>X[c])).filter(v=>v!=null));
-  rows[0].forEach(u=>u.want=0);pack(rows[0]);
-  for(let G=1;G<rows.length;G++){let last=0;
-    rows[G].forEach(u=>{const v=mean(u.m.map(pX).filter(v=>v!=null));u.key=v==null?last+.01:v;last=u.key;
-      if(u.m.length===2){const a=pX(u.m[0]),b=pX(u.m[1]);if(a!=null&&b!=null&&a>b)u.m.reverse()}});
-    rows[G].sort((a,b)=>a.key-b.key);rows[G].forEach(u=>u.want=u.key);pack(rows[G])}
-  for(let k=0;k<3;k++){
-    for(let G=rows.length-2;G>=0;G--){rows[G].forEach(u=>{const v=cX(u);u.want=v==null?u.l+width(u)/2:v});pack(rows[G])}
-    for(let G=1;G<rows.length;G++){rows[G].forEach(u=>{const v=mean(u.m.map(pX).filter(v=>v!=null));u.want=v==null?u.l+width(u)/2:v});pack(rows[G])}}
+  /* order each generation to keep lines from crossing: sort by parents (top-down) and by children (bottom-up), several rounds */
+  const mid=u=>u.l==null?null:u.l+width(u)/2;
+  const bornY=u=>Math.min(...u.m.map(id=>+year(BY[id].born.date)||9999));
+  const upKey=u=>mean(u.m.map(pX).filter(v=>v!=null));
+  const sortRow=(row,keyFn)=>{let last=-1e9;row.forEach((u,i)=>{const k=keyFn(u);u.key=k!=null?k:(mid(u)!=null?mid(u):last+1);last=u.key;u.i=i});
+    row.sort((a,b)=>a.key-b.key||bornY(a)-bornY(b)||a.i-b.i)};
+  /* a partner who married in goes on the far side, so their spouse stays next to brothers and sisters */
+  const orient=u=>{if(u.m.length!==2)return;const a=pX(u.m[0]),b=pX(u.m[1]);
+    if(a!=null&&b!=null){if(a>b)u.m.reverse();return}
+    if(a==null&&b==null)return;const anchor=a!=null?a:b,c=mid(u)!=null?mid(u):u.want;
+    if((a!=null)!==(anchor<=c))u.m.reverse()};
+  const down=(reorder)=>{for(let G=1;G<rows.length;G++){if(reorder)sortRow(rows[G],upKey);rows[G].forEach(u=>{const v=upKey(u);u.want=v==null?(mid(u)!=null?mid(u):u.key):v});pack(rows[G]);rows[G].forEach(orient);pack(rows[G])}};
+  const up=(reorder)=>{for(let G=rows.length-2;G>=0;G--){if(reorder)sortRow(rows[G],cX);rows[G].forEach(u=>{const v=cX(u);u.want=v==null?mid(u):v});pack(rows[G]);rows[G].forEach(orient);pack(rows[G])}};
+  rows[0].forEach((u,i)=>u.want=i*400);pack(rows[0]);
+  down(true);
+  for(let k=0;k<4;k++){up(true);down(true)}
+  for(let k=0;k<3;k++){up(false);down(false)}
   const L=Math.min(...P.map(p=>X[p.id]-CW/2));
-  const pos={};P.forEach(p=>pos[p.id]={x:X[p.id]-L+30,y:g[p.id]*(CH+RG)+30});
-  const W=Math.max(...P.map(p=>pos[p.id].x))+CW/2+30,H=rows.length*(CH+RG)-RG+60;
+  const pos={};P.forEach(p=>pos[p.id]={x:X[p.id]-L+30,y:g[p.id]*(CH+RG)+44});
+  const W=Math.max(...P.map(p=>pos[p.id].x))+CW/2+30,H=rows.length*(CH+RG)-RG+74;
   return {pos,W,H}
 }
 
@@ -331,13 +347,41 @@ function drawTree(){
   LAY=layout();const {pos,W,H}=LAY;let paths='';
   const fam={};
   for(const p of D.people){const ps=p.parents.filter(q=>BY[q]);if(!ps.length)continue;const k=ps.slice().sort().join('|');(fam[k]||={ps,kids:[]}).kids.push(p.id)}
-  const busUse={};
-  for(const k in fam){const {ps,kids}=fam[k];let ax,ay;
-    const a=pos[ps[0]],b=ps[1]&&pos[ps[1]];
+  /* each family gets its own lane in the gap, so horizontal lines never run on top of each other */
+  const F=Object.values(fam).map(({ps,kids})=>{let ax,ay;const a=pos[ps[0]],b=ps[1]&&pos[ps[1]];
     if(b&&a.y===b.y){ax=(a.x+b.x)/2+CW/2;ay=a.y+CH/2}else{const lo=b&&b.y>a.y?b:a;ax=lo.x+CW/2;ay=lo.y+CH}
-    const top=Math.min(...kids.map(c=>pos[c].y));const n=busUse[top]=(busUse[top]||0)+1;const by_=top-RG/2+((n%3)-1)*9;
-    const xs=kids.map(c=>pos[c].x+CW/2);
-    paths+=`<path d="M${ax} ${ay}V${by_}M${Math.min(ax,...xs)} ${by_}H${Math.max(ax,...xs)}${kids.map(c=>`M${pos[c].x+CW/2} ${by_}V${pos[c].y}`).join('')}"/>`}
+    const xs=kids.map(c=>pos[c].x+CW/2),top=Math.min(...kids.map(c=>pos[c].y));return {ax,ay,kids,xs,top,lo:Math.min(ax,...xs),hi:Math.max(ax,...xs)}});
+  /* a line to a child more than one generation down threads through the nearest gap between cards */
+  const rowCards={};for(const p of D.people)(rowCards[pos[p.id].y]||=[]).push(pos[p.id].x);
+  for(const k in rowCards)rowCards[k].sort((a,b)=>a-b);
+  const freeX=(y,x)=>{const L=rowCards[y]||[];if(!L.some(l=>x>l-6&&x<l+CW+6))return x;
+    const g=[L[0]-SG/2,L[L.length-1]+CW+SG/2];for(let i=1;i<L.length;i++){const w=L[i]-(L[i-1]+CW);if(w>UG+4)g.push(L[i-1]+CW+w/2)}
+    return g.reduce((b,v)=>Math.abs(v-x)<Math.abs(b-x)?v:b,g[0])};
+  const rowYs=Object.keys(rowCards).map(Number).sort((a,b)=>a-b);
+  F.forEach(f=>{f.mids=f.kids.map(c=>rowYs.filter(y=>y>=f.top&&y<pos[c].y));f.vx=f.xs.map((x,i)=>f.mids[i].length?freeX(f.mids[i][0],x):x);f.lo=Math.min(f.lo,...f.vx);f.hi=Math.max(f.hi,...f.vx)});
+  /* families whose lines overlap get their own heights, in the order that crosses least */
+  const gaps={};F.forEach(f=>(gaps[f.top]||=[]).push(f));
+  const xings=(A,B)=>{let c=0;const vs=[[A.ax,A.ay,A.by],...A.vx.map(x=>[x,A.by,A.top])];for(const [x,y1,y2] of vs)if(x>B.lo+1&&x<B.hi-1&&B.by>Math.min(y1,y2)+1&&B.by<Math.max(y1,y2)-1)c++;return c};
+  const perms=a=>a.length<2?[a]:a.flatMap((v,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(r=>[v,...r]));
+  for(const t in gaps){const L=gaps[t].sort((p,q)=>p.lo-q.lo),cl=[];
+    L.forEach(f=>{const c=cl[cl.length-1];if(c&&f.lo<c.hi+8){c.fs.push(f);c.hi=Math.max(c.hi,f.hi)}else cl.push({fs:[f],hi:f.hi})});
+    for(const {fs} of cl){const n=fs.length,step=Math.min(12,(RG-24)/n),place=o=>o.forEach((f,i)=>f.by=Math.round(+t-RG/2+(i-(n-1)/2)*step));
+      if(n===1){place(fs);continue}
+      let best=null,bs=1e9;for(const o of (n<=6?perms(fs):[fs])){place(o);let sc=0;for(const A of o)for(const B of o)if(A!==B)sc+=xings(A,B);if(sc<bs){bs=sc;best=o}}
+      place(best)}}
+  for(const f of F){let d='';
+    f.kids.forEach((c,i)=>{const ky=pos[c].y,tx=f.xs[i],mids=f.mids[i];
+      if(!mids.length){d+=`M${tx} ${f.by}V${ky}`;return}
+      let x=f.vx[i];d+=`M${x} ${f.by}`;
+      mids.forEach((y,j)=>{const gy=y+CH+RG/2+6,nx=j+1<mids.length?freeX(mids[j+1],tx):tx;d+=`V${gy}H${nx}`;x=nx});
+      d+=`V${ky}`});
+    paths+=`<path d="M${f.ax} ${f.ay}V${f.by}M${f.lo} ${f.by}H${f.hi}${d}"/>`}
+  {const done=new Set(),pk=i=>BY[i].parents.filter(q=>BY[q]).sort().join('|');
+   for(const p of D.people){if(done.has(p.id)||!p.sibs.length)continue;const grp=[p.id,...sibGroup(p.id)];grp.forEach(i=>done.add(i));
+     if(pk(grp[0])&&grp.every(i=>pk(i)===pk(grp[0])))continue;
+     const rows={};grp.forEach(i=>(rows[pos[i].y]||=[]).push(pos[i].x+CW/2));
+     for(const y in rows){const xs=rows[y];if(xs.length<2)continue;const by=+y-16;
+       paths+=`<path class="sib" d="M${Math.min(...xs)} ${by}H${Math.max(...xs)}${xs.map(x=>`M${x} ${by}V${y}`).join('')}"/>`}}}
   for(const u of D.unions){const a=pos[u.a],b=pos[u.b];if(!a||!b||a.y!==b.y)continue;
     paths+=`<path class="${u.ended?'ended':''}" d="M${Math.min(a.x,b.x)+CW} ${a.y+CH/2}H${Math.max(a.x,b.x)}"/>`}
   cv.style.width=W+'px';cv.style.height=H+'px';
@@ -383,7 +427,7 @@ function drawPerson(id){
           ${pars.length<2?'<button class="btn" type="button" data-act="addParent">+ Parent</button>':''}
           <button class="btn" type="button" data-act="addPartner">+ Partner</button>
           <button class="btn" type="button" data-act="addChild">+ Child</button>
-          ${pars.length?'<button class="btn" type="button" data-act="addSibling">+ Sibling</button>':''}
+          <button class="btn" type="button" data-act="addSibling">+ Sibling</button>
         </div>
       </div>
       <div class="cluster" aria-label="Immediate family">
@@ -418,7 +462,7 @@ let pendingPhoto=null;
 const opts=(sel,excl)=>'<option value="">— none —</option>'+D.people.filter(q=>q.id!==excl).sort((a,b)=>(a.surname+a.first+a.middle).localeCompare(b.surname+b.first+b.middle)).map(q=>`<option value="${esc(q.id)}" ${q.id===sel?'selected':''}>${esc(fullName(q))}${yrs(q)?' ('+esc(yrs(q))+')':''}</option>`).join('');
 function prow(u,i,selfId){return `<div class="prow" data-i="${i}"><label>Partner<select name="pid">${opts(u.pid,selfId)}</select></label><label>Married / from<input type="text" name="pdate" value="${esc(u.date)}"></label><label>Place<input type="text" name="pplace" value="${esc(u.place)}"></label><div><label class="chk"><input type="checkbox" name="pend" ${u.ended?'checked':''}>Ended</label></div></div>`}
 function openEdit(id,preset={}){
-  const isNew=!id;const p=id?BY[id]:{id:uid(),first:'',middle:'',surname:preset.surname||'',birthSurname:'',sex:preset.sex||'',born:{date:'',place:''},died:{date:'',place:''},deceased:false,occupation:'',notes:'',photo:'',parents:preset.parents||[]};
+  const isNew=!id;const p=id?BY[id]:{id:uid(),first:'',middle:'',surname:preset.surname||'',birthSurname:'',sex:preset.sex||'',born:{date:'',place:''},died:{date:'',place:''},deceased:false,occupation:'',notes:'',photo:'',parents:preset.parents||[],sibs:[]};
   pendingPhoto=p.photo||'';
   const ps=isNew?(preset.partner?[{pid:preset.partner,date:'',place:'',ended:false}]:[]):unionsOf(id).map(u=>({pid:other(u,id),date:u.date||'',place:u.place||'',ended:!!u.ended}));
   const dlg=$('#dlg');
@@ -431,7 +475,11 @@ function openEdit(id,preset={}){
     <fieldset><legend>Birth</legend><div class="g2"><label>Date<small>e.g. 4 Mar 1898, or c. 1850</small><input type="text" name="bdate" value="${esc(p.born.date)}"></label><label>Place<input type="text" name="bplace" value="${esc(p.born.place)}"></label></div></fieldset>
     <fieldset><legend>Death</legend><label class="chk"><input type="checkbox" name="deceased" ${p.deceased||p.died.date?'checked':''}>Has died</label><div class="g2"><label>Date<input type="text" name="ddate" value="${esc(p.died.date)}"></label><label>Place<input type="text" name="dplace" value="${esc(p.died.place)}"></label></div></fieldset>
     <label>Occupation<input type="text" name="occupation" value="${esc(p.occupation)}"></label>
-    <fieldset><legend>Parents</legend><div class="g2"><label>Parent<select name="par1">${opts(p.parents[0],p.id)}</select></label><label>Parent<select name="par2">${opts(p.parents[1],p.id)}</select></label></div></fieldset>
+    <fieldset><legend>Parents</legend><div class="g2"><label>Parent<select name="par1">${opts(p.parents[0],p.id)}</select></label><label>Parent<select name="par2">${opts(p.parents[1],p.id)}</select></label></div>
+      ${preset.childOf&&BY[preset.childOf]?(()=>{const c=BY[preset.childOf],k=x=>x.parents.slice().sort().join('|'),o=sibGroup(c.id).filter(i=>BY[i].parents.length<2&&k(BY[i])===k(c));return o.length?`<label class="chk" style="font-weight:400"><input type="checkbox" name="alsopar" checked>Also a parent of ${esc(o.map(i=>BY[i].first||fullName(BY[i])).join(', '))}</label>`:''})():''}
+      ${!isNew&&!p.parents.length&&sibGroup(p.id).some(i=>!BY[i].parents.length)?`<label class="chk" style="font-weight:400"><input type="checkbox" name="sibpar" checked>If I add parents here, give them to ${esc(sibGroup(p.id).filter(i=>!BY[i].parents.length).map(i=>BY[i].first||fullName(BY[i])).join(', '))} too</label>`:''}</fieldset>
+    <fieldset><legend>Brothers and sisters</legend><p class="note" style="margin:0">People with the same parents are linked automatically. Tick anyone else who is a brother or sister, for example when their parents aren't in the tree.</p>
+      <input type="search" id="sibq" placeholder="Filter names" aria-label="Filter names"><div class="tagbox">${D.people.filter(q=>q.id!==p.id).sort((a,b)=>fullName(a).localeCompare(fullName(b))).map(q=>`<label class="chk tg sg" data-n="${esc(fullName(q).toLowerCase())}"><input type="checkbox" name="sib" value="${esc(q.id)}" ${p.sibs.includes(q.id)||preset.sibOf===q.id?'checked':''}>${av(q)}${esc(fullName(q))}</label>`).join('')||'<p class="none">Nobody else in the tree yet.</p>'}</div></fieldset>
     <fieldset id="pfs"><legend>Partners &amp; marriages</legend>${ps.map((u,i)=>prow(u,i,p.id)).join('')}<div><button class="btn" type="button" id="addProw">+ Add a partner row</button></div></fieldset>
     <label>Notes<small>stories, records, anything worth keeping</small><textarea name="notes">${esc(p.notes)}</textarea></label>
     <fieldset><legend>Profile picture</legend><div class="ph"><span id="phPrev">${av({...p,photo:pendingPhoto})}</span><label class="btn" style="display:inline-flex">Upload a photo<input type="file" accept="image/*" id="phIn" hidden></label><button class="btn" type="button" id="phDel">Remove</button></div>
@@ -451,22 +499,28 @@ function openEdit(id,preset={}){
     const first=F.get('first').trim(),middle=F.get('middle').trim(),surname=F.get('surname').trim();
     if(!first&&!surname){f.first.focus();toast('Please give at least a name.');return}
     Object.assign(p,{first,middle,surname,birthSurname:F.get('birthSurname').trim(),sex:F.get('sex'),born:{date:F.get('bdate').trim(),place:F.get('bplace').trim()},died:{date:F.get('ddate').trim(),place:F.get('dplace').trim()},deceased:!!F.get('deceased'),occupation:F.get('occupation').trim(),notes:F.get('notes').trim(),photo:pendingPhoto});
-    p.parents=[...new Set([F.get('par1'),F.get('par2')].filter(Boolean))];
+    const hadNone=!p.parents.length;p.parents=[...new Set([F.get('par1'),F.get('par2')].filter(Boolean))];
     if(isNew)D.people.push(p);
+    const sel=[...new Set(F.getAll('sib'))].filter(x=>x!==p.id&&D.people.some(q=>q.id===x));
+    D.people.forEach(q=>{if(q.id!==p.id)q.sibs=(q.sibs||[]).filter(x=>x!==p.id)});p.sibs=sel;
+    sel.forEach(x=>{const q=D.people.find(o=>o.id===x);if(!q.sibs.includes(p.id))q.sibs.push(p.id)});
+    BY=by();if(hadNone&&p.parents.length&&F.get('sibpar'))sibGroup(p.id).forEach(i=>{if(!BY[i].parents.length)BY[i].parents=p.parents.slice()});
     D.unions=D.unions.filter(u=>u.a!==p.id&&u.b!==p.id);
     f.querySelectorAll('.prow').forEach(r=>{const pid=r.querySelector('[name=pid]').value;if(!pid||pid===p.id||D.unions.some(u=>(u.a===p.id&&u.b===pid)||(u.b===p.id&&u.a===pid)))return;
       D.unions.push({a:p.id,b:pid,date:r.querySelector('[name=pdate]').value.trim(),place:r.querySelector('[name=pplace]').value.trim(),ended:r.querySelector('[name=pend]').checked})});
-    if(preset.childOf){const c=BY[preset.childOf];if(c&&c.parents.length<2&&!c.parents.includes(p.id))c.parents.push(p.id)}
+    if(preset.childOf){const c=BY[preset.childOf];if(c){const k=x=>x.parents.slice().sort().join('|'),same=F.get('alsopar')?sibGroup(c.id).filter(i=>BY[i]&&BY[i].parents.length<2&&k(BY[i])===k(c)):[];
+      [c.id,...same].forEach(i=>{const q=BY[i];if(q&&q.parents.length<2&&!q.parents.includes(p.id))q.parents.push(p.id)})}}
     if(D.sample){D.sample=false}
     dlg.close();
     if(isNew)location.hash='person-'+p.id;
     persist()};
+  $('#sibq').oninput=e=>{const t=e.target.value.toLowerCase();f.querySelectorAll('.sg').forEach(l=>l.hidden=!!t&&!l.dataset.n.includes(t))};
   setTimeout(()=>f.first.focus(),30);
 }
 function confirmDelete(p){const dlg=$('#dlg');
   dlg.innerHTML=`<div class="dh"><h2>Delete ${esc(fullName(p))}?</h2></div><div class="db"><p>They will be removed from the tree, along with their links to parents, partners and children. The relatives themselves stay.</p></div><div class="df"><button class="btn" type="button" id="cancel">Keep them</button><button class="btn pri" type="button" id="yes" style="background:#a3261c">Delete</button></div>`;
   $('#cancel').onclick=()=>dlg.close();
-  $('#yes').onclick=()=>{D.people=D.people.filter(q=>q.id!==p.id);D.artifacts.forEach(a=>a.tags=a.tags.filter(x=>x!==p.id));D.people.forEach(q=>q.parents=q.parents.filter(x=>x!==p.id));D.unions=D.unions.filter(u=>u.a!==p.id&&u.b!==p.id);dlg.close();location.hash='tree';persist()};
+  $('#yes').onclick=()=>{D.people=D.people.filter(q=>q.id!==p.id);D.people.forEach(q=>q.sibs=(q.sibs||[]).filter(x=>x!==p.id));D.artifacts.forEach(a=>a.tags=a.tags.filter(x=>x!==p.id));D.people.forEach(q=>q.parents=q.parents.filter(x=>x!==p.id));D.unions=D.unions.filter(u=>u.a!==p.id&&u.b!==p.id);dlg.close();location.hash='tree';persist()};
   if(!dlg.open)dlg.showModal()}
 async function shrink(file){const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
   const s=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',.85))}finally{URL.revokeObjectURL(url)}}
@@ -595,7 +649,7 @@ document.addEventListener('click',e=>{
   if(a==='addChild'){const us=unionsOf(id).filter(u=>!u.ended);const o=us.length?other(us[us.length-1],id):'';openEdit(null,{parents:[id,o].filter(Boolean),surname:p.sex==='F'&&o?BY[o].surname:p.surname,heading:'Add a child of '+fp})}
   if(a==='addParent')openEdit(null,{childOf:id,surname:p.birthSurname||p.surname,heading:'Add a parent of '+fp,partner:p.parents[0]||''});
   if(a==='addPartner')openEdit(null,{partner:id,heading:'Add a partner of '+fp});
-  if(a==='addSibling')openEdit(null,{parents:p.parents.slice(),surname:p.birthSurname||p.surname,heading:'Add a sibling of '+fp});
+  if(a==='addSibling')openEdit(null,{parents:p.parents.slice(),sibOf:p.parents.length?'':id,surname:p.birthSurname||p.surname,heading:'Add a sibling of '+fp});
 });
 $('#addBtn').onclick=()=>openEdit(null);
 $('#moreBtn').onclick=openSettings;
