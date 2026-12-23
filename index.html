@@ -235,9 +235,13 @@ const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{const
   put(k,v){return this.run(s=>s.put(v,k))},del(k){return this.run(s=>s.delete(k))},
   async all(){try{const db=await this.open();return await new Promise((res,rej)=>{const out={},c=db.transaction('f').objectStore('f').openCursor();c.onsuccess=()=>{const x=c.result;if(x){out[x.key]=x.value;x.continue()}else res(out)};c.onerror=()=>rej(c.error)})}catch(e){return{}}}};
 function addPending(path,blob){PEND[path]=blob;if(PURL[path])URL.revokeObjectURL(PURL[path]);PURL[path]=URL.createObjectURL(blob);IDB.put(path,blob)}
-function dropPending(path){if(!PEND[path])return;delete PEND[path];URL.revokeObjectURL(PURL[path]);delete PURL[path];IDB.del(path)}
+function dropPending(path){if(!PEND[path])return;delete PEND[path];URL.revokeObjectURL(PURL[path]);delete PURL[path];IDB.del(path);const d=dled();if(d.delete(path))setDled(d)}
 const usedPaths=()=>new Set([...D.artifacts.map(a=>a.file),...D.people.map(p=>p.photo).filter(fileOk)]);
 const pendingUsed=()=>{const u=usedPaths();return Object.keys(PEND).filter(k=>u.has(k))};
+/* files already put in an update download are left out of the next one */
+const dled=()=>{try{return new Set(JSON.parse(LS.get('ft-dlf')||'[]'))}catch(e){return new Set()}};
+const setDled=x=>LS.set('ft-dlf',x.size?JSON.stringify([...x]):null);
+const pendingNew=()=>{const d=dled();return pendingUsed().filter(k=>!d.has(k))};
 function newPath(dir,name){const m=String(name).toLowerCase().match(/^(.*?)(\.[a-z0-9]{1,5})?$/);
   const b=(m[1]||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'file',e=m[2]||'';
   const used=new Set([...usedPaths(),...Object.keys(PEND)]);let p=`${dir}/${b}${e}`,i=2;while(used.has(p))p=`${dir}/${b}-${i++}${e}`;return p}
@@ -269,15 +273,15 @@ function persist(){
   toast('Saved in this browser. Download data.json and upload it to GitHub to publish.',4200);
 }
 function banner(){const d=draft(),b=$('#unpub'),dl=+LS.get('ft-dl')||0;b.hidden=!(EDIT&&d&&(d.savedAt||0)>dl);
-  const n=pendingUsed().length;
+  const n=pendingNew().length;
   $('#upMsg').innerHTML=n?`<b>You have unpublished changes, including ${n} new ${n===1?'file':'files'}.</b> They exist only in this browser. Download the update, unzip it, and drag everything inside it (data.json and the files folder) onto your repository's upload page.`:'<b>You have unpublished changes.</b> They exist only in this browser. Download data.json and upload it to the GitHub repository to publish them for everyone.';
   $('#upDl').textContent=n?'Download update (.zip)':'Download data.json'}
 function discard(){LS.set('ft-draft',null);if(PUB){D=JSON.parse(JSON.stringify(PUB));norm();}const u=usedPaths();Object.keys(PEND).forEach(k=>{if(!u.has(k))dropPending(k)});route();banner();toast('Unpublished changes discarded.')}
 function downloadData(){save('data.json',JSON.stringify(D,null,1),'application/json');LS.set('ft-dl',String(D.savedAt||0));banner()}
-async function downloadUpdate(){const files=pendingUsed();if(!files.length)return downloadData();
+async function downloadUpdate(all){const files=all===true?pendingUsed():pendingNew();if(!files.length)return downloadData();
   try{const ents=[{name:'data.json',data:new TextEncoder().encode(JSON.stringify(D,null,1))}];
     for(const k of files)ents.push({name:k,data:new Uint8Array(await PEND[k].arrayBuffer())});
-    save('family-tree-update.zip',makeZip(ents),'application/zip');LS.set('ft-dl',String(D.savedAt||0));banner()}catch(e){toast('Could not build the download: '+e.message,5000)}}
+    save('family-tree-update.zip',makeZip(ents),'application/zip');LS.set('ft-dl',String(D.savedAt||0));const d=dled();files.forEach(k=>d.add(k));setDled(d);banner()}catch(e){toast('Could not build the download: '+e.message,5000)}}
 
 /* ---------- tree layout ---------- */
 const CW=164,CH=62,UG=18,SG=40,RG=86;
@@ -473,7 +477,7 @@ function openSettings(){const dlg=$('#dlg');
    <fieldset><legend>Editing</legend><p class="note" style="margin:0">${EDIT?'Editing is on in this browser. Changes stay here until you download data.json and upload it to GitHub.':'Editing is off. Turn it on to add or change people in this browser.'}</p><div><button class="btn${EDIT?'':' pri'}" type="button" id="edTog">${EDIT?'Turn editing off':'Turn on editing in this browser'}</button></div></fieldset>
    <label class="edit">Title of the tree<input type="text" name="title" value="${esc(D.title)}"></label>
    <fieldset><legend>Keep a copy</legend><p class="note" style="margin:0">data.json holds every person, photo and link. To publish edits, upload it to the GitHub repository in place of the old one.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="exJson">Download data.json</button><button class="btn" type="button" id="cpJson">Copy data</button></div></fieldset>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="exJson">Download data.json</button>${pendingUsed().length?`<button class="btn edit" type="button" id="exAll">Download all files not yet on GitHub (.zip)</button>`:''}<button class="btn" type="button" id="cpJson">Copy data</button></div></fieldset>
    <fieldset class="edit"><legend>Restore or start again</legend>
     <div style="display:flex;flex-wrap:wrap;gap:8px"><label class="btn" style="display:inline-flex">Import a .json backup<input type="file" accept=".json,application/json" id="imIn" hidden></label><button class="btn danger" type="button" id="wipe">Start an empty tree</button></div><p class="note" id="sMsg" style="margin:0"></p></fieldset>
   </div><div class="df"><button class="btn" type="button" id="cancel">Close</button><button class="btn pri edit" type="submit">Save title</button></div></form>`;
@@ -481,6 +485,7 @@ function openSettings(){const dlg=$('#dlg');
   $('#cancel').onclick=()=>dlg.close();
   $('#sf').onsubmit=e=>{e.preventDefault();const t=new FormData(e.target).get('title').trim();if(t&&t!==D.title){D.title=t;dlg.close();persist()}else dlg.close()};
     $('#exJson').onclick=downloadData;
+  if($('#exAll'))$('#exAll').onclick=()=>downloadUpdate(true);
   $('#edTog').onclick=()=>{setEdit(!EDIT);dlg.close();toast(EDIT?'Editing is on in this browser.':'Editing is off.')};
     $('#cpJson').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));LS.set('ft-dl',String(D.savedAt||0));banner();toast('Data copied. Paste it into data.json on GitHub to publish.')}catch(e){toast('Copying was blocked here; try a download instead.')}};
   $('#imIn').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const n=JSON.parse(await file.text());if(!Array.isArray(n.people))throw 0;
