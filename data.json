@@ -1,7 +1,7 @@
 {
  "title": "Family tree",
  "sample": false,
- "savedAt": 1798023291686,
+ "savedAt": 1798042559041,
  "people": [
   {
    "id": "p04kclm4",
@@ -106,7 +106,7 @@
    "deceased": false,
    "occupation": "Applied mathematician",
    "notes": "",
-   "photo": "",
+   "photo": "files/charlie-egan-photo.jpg",
    "parents": [
     "p04kclm4",
     "p92nzm5c"
@@ -129,6 +129,30 @@
    "date": "2016",
    "place": "",
    "ended": false
+  }
+ ],
+ "artifacts": [
+  {
+   "id": "a7ajz9t1",
+   "file": "files/charlie-egan-photo.jpg",
+   "type": "image",
+   "title": "charlie egan photo",
+   "date": "May 2026",
+   "notes": "",
+   "tags": [
+    "pxebkh8p"
+   ]
+  },
+  {
+   "id": "axjfhhwj",
+   "file": "files/eganc-phd-thesis.pdf",
+   "type": "pdf",
+   "title": "EganC PhD thesis",
+   "date": "November 2022",
+   "notes": "",
+   "tags": [
+    "pxebkh8p"
+   ]
   }
  ]
 }
