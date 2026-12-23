@@ -2,6 +2,8 @@ This is the home of the egan-family-tree website, an editable repository of our 
 
 https://egan-family-tree.github.io/#tree
 
+This repository contains the website template (**index.html**), the data that defines each individual, each artifact in the archive and the relationships between these (**data.json**), and all of the archive files (in the folder **files**).
+
 By default, the online family tree is view-only. To edit the tree or the archive in a browser, click on **Settings & backup** and then **Turn on editing in this browser**. After you make an edit, a yellow banner will appear at the top of the site that says **You have unpublished changes**. This is because any changes that you make within a browser will be saved only on that browser (you can close it and open it again and they will still be there, but if you or anyone else opens the webpage in a different browser then the changes won't appear there). If you are a member of this GitHub repository, you can publish edits as follows:
 
 1. Click on **Download data.json** or **Download update .zip**. This downloads all of the data that defines the family tree: people's names, dates of birth, relationships etc., and any new archive data.
