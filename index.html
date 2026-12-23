@@ -50,11 +50,12 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
   <div class="tools">
     <div class="find"><input id="q" type="search" placeholder="Find a person" aria-label="Find a person" autocomplete="off"><div class="res" id="res" hidden=""></div></div>
     <button class="btn edit" id="addBtn" type="button">+ Add person</button>
+    <a class="btn" id="artNav" href="#archive">Archive</a>
     <button class="btn" id="moreBtn" type="button">Settings &amp; backup</button>
   </div>
 </div></header>
 <style>.unpub{background:light-dark(#fff4d6,#3a2f12);color:light-dark(#5a4100,#ffe3a1);border-bottom:1px solid light-dark(#efd48a,#5c4a1d);padding:12px max(5vw,16px)}.unpub .wrap{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.unpub p{margin:0;flex:1 1 320px}</style>
-<div class="unpub" id="unpub" hidden><div class="wrap"><p><b>You have unpublished changes.</b> They exist only in this browser. Download data.json and upload it to the GitHub repository to publish them for everyone.</p><button class="btn pri" type="button" id="upDl">Download data.json</button><button class="btn" type="button" id="upDis">Discard changes</button></div></div>
+<div class="unpub" id="unpub" hidden><div class="wrap"><p id="upMsg"><b>You have unpublished changes.</b> They exist only in this browser. Download data.json and upload it to the GitHub repository to publish them for everyone.</p><button class="btn pri" type="button" id="upDl">Download data.json</button><button class="btn" type="button" id="upDis">Discard changes</button></div></div>
 
 <style>
 #treeView .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px) 10px}
@@ -132,6 +133,39 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 @media(max-width:560px){.amp{display:none}.mini{max-width:160px;font-size:13px}.crow{gap:6px}}
 </style>
 <main id="personView" hidden=""></main>
+<style>
+.ahead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:10px 0 6px}
+.ahead h2{font-size:clamp(32px,4.4vw,48px)}
+.afil{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.afil input,.afil select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);flex:1 1 200px;max-width:340px}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.acard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper);text-decoration:none;color:var(--ink);transition:transform .15s,border-color .15s}
+.acard:hover{border-color:var(--green);transform:translateY(-2px)}
+.ath{aspect-ratio:4/3;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.ath img{width:100%;height:100%;object-fit:cover}
+.pdf{display:grid;place-items:center;width:58px;height:72px;border-radius:6px;background:var(--paper);border:2px solid var(--plum);color:var(--plum);font-weight:700;font-size:15px;box-shadow:6px 6px 0 color-mix(in srgb,var(--plum) 18%,transparent)}
+.ameta{padding:10px 12px 12px;display:grid;gap:4px}
+.ameta b{font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ameta small{color:var(--mute);font-size:13px}
+.faces{display:flex}.faces .av{width:24px;height:24px;font-size:10px;margin-right:-6px;border-width:1.5px}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.vnav{display:flex;gap:8px}
+.vgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
+.stage{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;place-items:center;min-height:320px}
+.stage img{max-width:100%;max-height:78vh;display:block;object-fit:contain}
+.stage iframe{width:100%;height:78vh;border:0;background:#fff}
+.miss{padding:30px;text-align:center;color:var(--mute)}
+.vgrid aside h2{font-size:clamp(26px,3vw,36px);margin-bottom:6px}
+.vgrid aside h3{font-size:20px;margin:20px 0 8px}
+.tagbox{max-height:240px;overflow:auto;display:grid;gap:2px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.tg{font-weight:400;min-height:40px}.tg .av{width:28px;height:28px;font-size:11px}
+.flist{margin:0;padding-left:18px;color:var(--mute);font-size:14px}
+.phpick{display:flex;flex-wrap:wrap;gap:6px}.phpick button{width:52px;height:52px;padding:0;border-radius:50%;overflow:hidden;border:2px solid var(--line);cursor:pointer;background:var(--soft)}
+.phpick button:hover{border-color:var(--green)}.phpick img{width:100%;height:100%;object-fit:cover}
+@media(max-width:760px){.vgrid{grid-template-columns:minmax(0,1fr)}.stage iframe{height:70vh}}
+@media(max-width:600px){.agrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ameta{padding:8px 10px 10px}}
+</style>
+<main id="artView" hidden></main>
 
 <style>
 dialog{border:0;border-radius:16px;padding:0;width:min(640px,94vw);max-height:92vh;background:var(--paper);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
@@ -168,7 +202,7 @@ let D={title:'Family tree',people:[],unions:[]},PUB=null,LOADED=false;
 let RO=false;
 
 
-function norm(){D.people=D.people||[];D.unions=D.unions||[];for(const p of D.people){if(p.first==null){const g=String(p.given||'').trim().split(/\s+/).filter(Boolean);p.first=g.shift()||'';p.middle=g.join(' ')}p.middle=p.middle||'';delete p.given;p.parents=(p.parents||[]).filter(Boolean);p.born=p.born||{date:'',place:''};p.died=p.died||{date:'',place:''}}}
+function norm(){D.people=D.people||[];D.unions=D.unions||[];D.artifacts=(Array.isArray(D.artifacts)?D.artifacts:[]).filter(a=>a&&fileOk(a.file));for(const a of D.artifacts){a.id=String(a.id||uid());a.tags=(Array.isArray(a.tags)?a.tags:[]).map(String);a.type=a.type==='pdf'?'pdf':'image';a.title=a.title||'';a.date=a.date||'';a.notes=a.notes||''}for(const p of D.people){if(p.first==null){const g=String(p.given||'').trim().split(/\s+/).filter(Boolean);p.first=g.shift()||'';p.middle=g.join(' ')}p.middle=p.middle||'';delete p.given;p.parents=(p.parents||[]).filter(Boolean);p.born=p.born||{date:'',place:''};p.died=p.died||{date:'',place:''}}}
 norm();
 /* editing happens in this browser only, then data.json is downloaded and uploaded to GitHub */
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -187,7 +221,38 @@ const shortName=p=>[p.first,p.surname].filter(Boolean).join(' ')||'Unnamed';
 const initials=p=>(((p.first||'?')[0]||'')+((p.surname||'')[0]||'')).toUpperCase();
 function yrs(p){const b=year(p.born.date),d=year(p.died.date);if(living(p))return b?'b. '+b:'';if(!b&&!d)return p.deceased?'deceased':'';return (b||'?')+'–'+(d||'?')}
 const photoOk=s=>typeof s==='string'&&/^data:image\/(png|jpe?g|gif|webp);base64,/.test(s);
-const av=(p,cls='av')=>`<span class="${cls} ${p.sex==='F'?'f':''}">${photoOk(p.photo)?`<img src="${p.photo}" alt="">`:esc(initials(p))}</span>`;
+const PEND={},PURL={};   /* files added in this browser that are not on GitHub yet */
+function fileOk(s){return typeof s==='string'&&/^files\/[a-z0-9][a-z0-9._\/-]*$/.test(s)&&!s.includes('..')}
+const src=s=>PURL[s]||(fileOk(s)||photoOk(s)?s:'');
+const pic=p=>src(p.photo);
+const av=(p,cls='av')=>{const u=pic(p);return `<span class="${cls} ${p.sex==='F'?'f':''}">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:esc(initials(p))}</span>`};
+const ARTS=()=>D.artifacts.slice().sort((a,b)=>(year(a.date)||9999)-(year(b.date)||9999)||(a.title||'').localeCompare(b.title||''));
+const artOf=id=>D.artifacts.find(a=>a.id===id);
+const tagged=pid=>ARTS().filter(a=>a.tags.includes(pid));
+/* pending files survive reloads in IndexedDB */
+const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('ft-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async run(fn){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('f','readwrite');fn(t.objectStore('f'));t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
+  put(k,v){return this.run(s=>s.put(v,k))},del(k){return this.run(s=>s.delete(k))},
+  async all(){try{const db=await this.open();return await new Promise((res,rej)=>{const out={},c=db.transaction('f').objectStore('f').openCursor();c.onsuccess=()=>{const x=c.result;if(x){out[x.key]=x.value;x.continue()}else res(out)};c.onerror=()=>rej(c.error)})}catch(e){return{}}}};
+function addPending(path,blob){PEND[path]=blob;if(PURL[path])URL.revokeObjectURL(PURL[path]);PURL[path]=URL.createObjectURL(blob);IDB.put(path,blob)}
+function dropPending(path){if(!PEND[path])return;delete PEND[path];URL.revokeObjectURL(PURL[path]);delete PURL[path];IDB.del(path)}
+const usedPaths=()=>new Set([...D.artifacts.map(a=>a.file),...D.people.map(p=>p.photo).filter(fileOk)]);
+const pendingUsed=()=>{const u=usedPaths();return Object.keys(PEND).filter(k=>u.has(k))};
+function newPath(dir,name){const m=String(name).toLowerCase().match(/^(.*?)(\.[a-z0-9]{1,5})?$/);
+  const b=(m[1]||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'file',e=m[2]||'';
+  const used=new Set([...usedPaths(),...Object.keys(PEND)]);let p=`${dir}/${b}${e}`,i=2;while(used.has(p))p=`${dir}/${b}-${i++}${e}`;return p}
+/* a small zip writer (stored, no compression) for the update download */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=~0;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(~c)>>>0};
+function makeZip(entries){const enc=new TextEncoder(),parts=[],cd=[],d=new Date();let off=0;
+  const tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const e of entries){const n=enc.encode(e.name),c=crc32(e.data),L=e.data.length,h=new DataView(new ArrayBuffer(30)),k=new DataView(new ArrayBuffer(46));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,tm,2],[12,dt,2],[14,c,4],[18,L,4],[22,L,4],[26,n.length,2],[28,0,2]].forEach(([o,v,z])=>z===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,tm,2],[14,dt,2],[16,c,4],[20,L,4],[24,L,4],[28,n.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,z])=>z===4?k.setUint32(o,v,true):k.setUint16(o,v,true));
+    parts.push(h.buffer,n,e.data);cd.push(k.buffer,n);off+=30+n.length+L}
+  const size=cd.reduce((s,b)=>s+b.byteLength,0),z=new DataView(new ArrayBuffer(22));
+  z.setUint32(0,0x06054b50,true);z.setUint16(8,entries.length,true);z.setUint16(10,entries.length,true);z.setUint32(12,size,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...cd,z.buffer],{type:'application/zip'})}
 const parentsOf=p=>p.parents.map(i=>BY[i]).filter(Boolean);
 const childrenOf=id=>D.people.filter(c=>c.parents.includes(id)).sort((a,b)=>(year(a.born.date)||9999)-(year(b.born.date)||9999));
 const unionsOf=id=>D.unions.filter(u=>(u.a===id||u.b===id)&&BY[u.a]&&BY[u.b]);
@@ -203,9 +268,16 @@ function persist(){
   D.savedAt=Date.now();BY=by();LS.set('ft-draft',JSON.stringify(D));route();banner();
   toast('Saved in this browser. Download data.json and upload it to GitHub to publish.',4200);
 }
-function banner(){const d=draft(),b=$('#unpub'),dl=+LS.get('ft-dl')||0;b.hidden=!(EDIT&&d&&(d.savedAt||0)>dl);}
-function discard(){LS.set('ft-draft',null);if(PUB){D=JSON.parse(JSON.stringify(PUB));norm();}route();banner();toast('Unpublished changes discarded.')}
+function banner(){const d=draft(),b=$('#unpub'),dl=+LS.get('ft-dl')||0;b.hidden=!(EDIT&&d&&(d.savedAt||0)>dl);
+  const n=pendingUsed().length;
+  $('#upMsg').innerHTML=n?`<b>You have unpublished changes, including ${n} new ${n===1?'file':'files'}.</b> They exist only in this browser. Download the update, unzip it, and drag everything inside it (data.json and the files folder) onto your repository's upload page.`:'<b>You have unpublished changes.</b> They exist only in this browser. Download data.json and upload it to the GitHub repository to publish them for everyone.';
+  $('#upDl').textContent=n?'Download update (.zip)':'Download data.json'}
+function discard(){LS.set('ft-draft',null);if(PUB){D=JSON.parse(JSON.stringify(PUB));norm();}const u=usedPaths();Object.keys(PEND).forEach(k=>{if(!u.has(k))dropPending(k)});route();banner();toast('Unpublished changes discarded.')}
 function downloadData(){save('data.json',JSON.stringify(D,null,1),'application/json');LS.set('ft-dl',String(D.savedAt||0));banner()}
+async function downloadUpdate(){const files=pendingUsed();if(!files.length)return downloadData();
+  try{const ents=[{name:'data.json',data:new TextEncoder().encode(JSON.stringify(D,null,1))}];
+    for(const k of files)ents.push({name:k,data:new Uint8Array(await PEND[k].arrayBuffer())});
+    save('family-tree-update.zip',makeZip(ents),'application/zip');LS.set('ft-dl',String(D.savedAt||0));banner()}catch(e){toast('Could not build the download: '+e.message,5000)}}
 
 /* ---------- tree layout ---------- */
 const CW=164,CH=62,UG=18,SG=40,RG=86;
@@ -300,7 +372,7 @@ function drawPerson(id){
     <a class="back" href="#tree" data-show="${esc(id)}">← Back to the whole tree</a>
     <div class="hgrid">
       <div>
-        <div class="who"><div class="photo">${photoOk(p.photo)?`<img src="${p.photo}" alt="Photo of ${esc(fullName(p))}">`:esc(initials(p))}</div>
+        <div class="who"><div class="photo">${pic(p)?`<img src="${esc(pic(p))}" alt="Photo of ${esc(fullName(p))}">`:esc(initials(p))}</div>
         <div><h2>${esc(fullName(p))}</h2><div class="life">${esc(yrs(p))}${p.birthSurname?' · née '+esc(p.birthSurname):''}${p.occupation?' · '+esc(p.occupation):''}</div></div></div>
         <div class="acts edit">
           <button class="btn pri" type="button" data-act="edit">Edit details</button>
@@ -330,6 +402,10 @@ function drawPerson(id){
       <h3>Siblings</h3><div class="rlist">${sibs.map(({q,half})=>ritem(q,(half?'Half-':'')+word(q,half?'sister':'Sister',half?'brother':'Brother',half?'sibling':'Sibling'))).join('')||'<p class="none">None recorded.</p>'}</div>
       <h3>Children</h3><div class="rlist">${kids.map(q=>{const o=q.parents.find(x=>x!==id&&BY[x]);return ritem(q,word(q,'Daughter','Son','Child')+(o&&us.length>1?' · with '+(BY[o].first||''):''))}).join('')||'<p class="none">None recorded.</p>'}</div>
     </div>
+  </div></section>
+  <section class="band" style="padding-top:0"><div class="wrap">
+    <div class="ahead"><h3 class="serif" style="font-size:24px">Archive</h3><button class="btn edit" type="button" data-act="addArt" data-tag="${esc(id)}">+ Add to archive</button></div>
+    ${tagged(id).length?`<div class="agrid">${tagged(id).map(artCard).join('')}</div>`:'<p class="none">No photos or documents tagged with '+esc(p.first||fullName(p))+' yet.</p>'}
   </div></section>`;
 }
 
@@ -354,7 +430,8 @@ function openEdit(id,preset={}){
     <fieldset><legend>Parents</legend><div class="g2"><label>Parent<select name="par1">${opts(p.parents[0],p.id)}</select></label><label>Parent<select name="par2">${opts(p.parents[1],p.id)}</select></label></div></fieldset>
     <fieldset id="pfs"><legend>Partners &amp; marriages</legend>${ps.map((u,i)=>prow(u,i,p.id)).join('')}<div><button class="btn" type="button" id="addProw">+ Add a partner row</button></div></fieldset>
     <label>Notes<small>stories, records, anything worth keeping</small><textarea name="notes">${esc(p.notes)}</textarea></label>
-    <fieldset><legend>Photo</legend><div class="ph"><span id="phPrev">${av({...p,photo:pendingPhoto})}</span><label class="btn" style="display:inline-flex">Choose photo<input type="file" accept="image/*" id="phIn" hidden></label><button class="btn" type="button" id="phDel">Remove</button></div></fieldset>
+    <fieldset><legend>Profile picture</legend><div class="ph"><span id="phPrev">${av({...p,photo:pendingPhoto})}</span><label class="btn" style="display:inline-flex">Upload a photo<input type="file" accept="image/*" id="phIn" hidden></label><button class="btn" type="button" id="phDel">Remove</button></div>
+      ${!isNew&&tagged(p.id).filter(a=>a.type==='image').length?`<div><div class="note" style="margin-bottom:6px">Or pick one of their tagged images:</div><div class="phpick">${tagged(p.id).filter(a=>a.type==='image').map(a=>`<button type="button" data-pick="${esc(a.file)}" title="${esc(a.title)}"><img src="${esc(src(a.file))}" alt=""></button>`).join('')}</div></div>`:''}</fieldset>
    </div>
    <div class="df">${isNew?'':'<button class="btn danger left" type="button" id="delBtn">Delete person</button>'}<button class="btn" type="button" id="cancel">Cancel</button><button class="btn pri" type="submit">${isNew?'Add to tree':'Save changes'}</button></div>
   </form>`;
@@ -362,7 +439,8 @@ function openEdit(id,preset={}){
   const f=$('#ef');
   $('#cancel').onclick=()=>dlg.close();
   $('#addProw').onclick=()=>{$('#addProw').parentElement.insertAdjacentHTML('beforebegin',prow({pid:'',date:'',place:'',ended:false},Date.now(),p.id))};
-  $('#phIn').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{pendingPhoto=await shrink(file);$('#phPrev').innerHTML=av({...p,photo:pendingPhoto})}catch(err){toast('That image could not be read.')}};
+  $('#phIn').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const blob=await shrink(file);const path=newPath('files/photos',p.id+'.jpg');addPending(path,blob);pendingPhoto=path;$('#phPrev').innerHTML=av({...p,photo:pendingPhoto})}catch(err){toast('That image could not be read.')}};
+  f.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{pendingPhoto=b.dataset.pick;$('#phPrev').innerHTML=av({...p,photo:pendingPhoto})});
   $('#phDel').onclick=()=>{pendingPhoto='';$('#phPrev').innerHTML=av({...p,photo:''})};
   if(!isNew)$('#delBtn').onclick=()=>confirmDelete(p);
   f.onsubmit=e=>{e.preventDefault();const F=new FormData(f);
@@ -384,10 +462,10 @@ function openEdit(id,preset={}){
 function confirmDelete(p){const dlg=$('#dlg');
   dlg.innerHTML=`<div class="dh"><h2>Delete ${esc(fullName(p))}?</h2></div><div class="db"><p>They will be removed from the tree, along with their links to parents, partners and children. The relatives themselves stay.</p></div><div class="df"><button class="btn" type="button" id="cancel">Keep them</button><button class="btn pri" type="button" id="yes" style="background:#a3261c">Delete</button></div>`;
   $('#cancel').onclick=()=>dlg.close();
-  $('#yes').onclick=()=>{D.people=D.people.filter(q=>q.id!==p.id);D.people.forEach(q=>q.parents=q.parents.filter(x=>x!==p.id));D.unions=D.unions.filter(u=>u.a!==p.id&&u.b!==p.id);dlg.close();location.hash='tree';persist()};
+  $('#yes').onclick=()=>{D.people=D.people.filter(q=>q.id!==p.id);D.artifacts.forEach(a=>a.tags=a.tags.filter(x=>x!==p.id));D.people.forEach(q=>q.parents=q.parents.filter(x=>x!==p.id));D.unions=D.unions.filter(u=>u.a!==p.id&&u.b!==p.id);dlg.close();location.hash='tree';persist()};
   if(!dlg.open)dlg.showModal()}
 async function shrink(file){const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-  const s=Math.min(1,360/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}finally{URL.revokeObjectURL(url)}}
+  const s=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',.85))}finally{URL.revokeObjectURL(url)}}
 
 /* ---------- settings & backup ---------- */
 function openSettings(){const dlg=$('#dlg');
@@ -406,33 +484,106 @@ function openSettings(){const dlg=$('#dlg');
   $('#edTog').onclick=()=>{setEdit(!EDIT);dlg.close();toast(EDIT?'Editing is on in this browser.':'Editing is off.')};
     $('#cpJson').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));LS.set('ft-dl',String(D.savedAt||0));banner();toast('Data copied. Paste it into data.json on GitHub to publish.')}catch(e){toast('Copying was blocked here; try a download instead.')}};
   $('#imIn').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const n=JSON.parse(await file.text());if(!Array.isArray(n.people))throw 0;
-      n.people.forEach(p=>{p.id=String(p.id);if(!photoOk(p.photo))p.photo=''});D={title:n.title||'Family tree',people:n.people,unions:Array.isArray(n.unions)?n.unions:[],sample:false};norm();dlg.close();location.hash='tree';persist()}
+      n.people.forEach(p=>{p.id=String(p.id);if(!photoOk(p.photo)&&!fileOk(p.photo))p.photo=''});D={title:n.title||'Family tree',people:n.people,unions:Array.isArray(n.unions)?n.unions:[],artifacts:Array.isArray(n.artifacts)?n.artifacts:[],sample:false};norm();dlg.close();location.hash='tree';persist()}
     catch(err){$('#sMsg').textContent='That file is not a family tree backup from this page.'}};
-  $('#wipe').onclick=()=>{const m=$('#sMsg');if(m.dataset.armed){D={title:'My family tree',people:[],unions:[],sample:false};dlg.close();location.hash='tree';persist()}else{m.dataset.armed=1;m.textContent='This removes everyone. Download a backup first if you might want them. Press "Start an empty tree" again to confirm.'}};
+  $('#wipe').onclick=()=>{const m=$('#sMsg');if(m.dataset.armed){D={title:'My family tree',people:[],unions:[],artifacts:[],sample:false};dlg.close();location.hash='tree';persist()}else{m.dataset.armed=1;m.textContent='This removes everyone. Download a backup first if you might want them. Press "Start an empty tree" again to confirm.'}};
 }
 function save(filename,text,type){
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Downloaded '+filename+'. If your browser renamed it, rename it back to '+filename+' before uploading.',5000)}catch(e){toast('Download blocked; use Copy data instead.')}}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Downloaded '+filename+'. If your browser renamed it, rename it back to '+filename+' before uploading.',5000)}catch(e){toast('Download blocked; use Copy data instead.')}}
+
+/* ---------- artifacts ---------- */
+function artCard(a){const t=a.tags.map(i=>BY[i]).filter(Boolean);
+  return `<a class="acard" href="#item-${esc(a.id)}"><div class="ath">${a.type==='pdf'?'<span class="pdf">PDF</span>':`<img src="${esc(src(a.file))}" alt="" loading="lazy">`}</div><div class="ameta"><b>${esc(a.title||'Untitled')}</b><small>${esc(a.date||'Date unknown')}</small>${t.length?`<span class="faces" title="${esc(t.map(fullName).join(', '))}">${t.slice(0,5).map(q=>av(q)).join('')}</span>`:''}</div></a>`}
+const AF={q:'',who:'',type:''};
+function drawArtifacts(){const v=$('#artView');
+  v.innerHTML=`<section class="hero band" style="background:var(--soft);border-bottom:1px solid var(--line)"><div class="wrap">
+    <a class="back" href="#tree">← Back to the tree</a>
+    <div class="ahead"><h2>Archive</h2><button class="btn pri edit" type="button" data-act="addArt">+ Add to archive</button></div>
+    <p class="life" style="margin:0">Photos, letters, certificates and other records. Tag people to show an item on their page.</p>
+    <div class="afil"><input type="search" id="afq" placeholder="Search titles and notes" aria-label="Search the archive" value="${esc(AF.q)}">
+      <select id="afwho" aria-label="Person"><option value="">Everyone</option>${D.people.slice().sort((a,b)=>fullName(a).localeCompare(fullName(b))).map(p=>`<option value="${esc(p.id)}" ${AF.who===p.id?'selected':''}>${esc(fullName(p))}</option>`).join('')}</select>
+      <select id="aftype" aria-label="Type"><option value="">All types</option><option value="image" ${AF.type==='image'?'selected':''}>Images</option><option value="pdf" ${AF.type==='pdf'?'selected':''}>PDFs</option></select></div>
+  </div></section><section class="band"><div class="wrap"><div class="agrid" id="agrid"></div><p class="none" id="anone" hidden></p></div></section>`;
+  const fill=()=>{const t=AF.q.toLowerCase();const L=ARTS().filter(a=>(!AF.who||a.tags.includes(AF.who))&&(!AF.type||a.type===AF.type)&&(!t||(a.title+' '+a.notes+' '+a.date).toLowerCase().includes(t)));
+    $('#agrid').innerHTML=L.map(artCard).join('');const n=$('#anone');n.hidden=!!L.length;n.textContent=D.artifacts.length?'Nothing matches those filters.':'The archive is empty.'+(EDIT?' Use “+ Add to archive” to add photos or PDFs.':'')};
+  $('#afq').oninput=e=>{AF.q=e.target.value;fill()};$('#afwho').onchange=e=>{AF.who=e.target.value;fill()};$('#aftype').onchange=e=>{AF.type=e.target.value;fill()};fill()}
+function drawArtifact(id){const v=$('#artView'),a=artOf(id);
+  if(!a){v.innerHTML=`<div class="band wrap"><a class="back" href="#archive">← Back to the archive</a><h2>That item is no longer in the archive</h2></div>`;return}
+  const L=ARTS(),i=L.findIndex(x=>x.id===id),pv=L[(i-1+L.length)%L.length],nx=L[(i+1)%L.length],u=src(a.file),t=a.tags.map(x=>BY[x]).filter(Boolean);
+  const miss=`<div class="miss" hidden>This file isn't on GitHub yet. Upload the files folder from your update download.</div>`;
+  v.innerHTML=`<section class="band"><div class="wrap">
+    <div class="vbar"><a class="back" href="#archive">← Back to the archive</a>${L.length>1?`<span class="vnav"><a class="btn" href="#item-${esc(pv.id)}" id="vPrev">‹ Previous</a><a class="btn" href="#item-${esc(nx.id)}" id="vNext">Next ›</a></span>`:''}</div>
+    <div class="vgrid"><div class="stage">${a.type==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.title)}"></iframe>`:`<img src="${esc(u)}" alt="${esc(a.title)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">${miss}`}</div>
+    <aside><h2>${esc(a.title||'Untitled')}</h2><div class="life">${esc(a.date||'Date unknown')}${a.type==='pdf'?' · PDF':''}</div>
+      ${a.notes?`<p class="notes" style="font-size:16px">${esc(a.notes)}</p>`:''}
+      <h3>Who's in it</h3><div class="rlist">${t.map(q=>ritem(q,'')).join('')||'<p class="none">Nobody tagged yet.</p>'}</div>
+      <div class="acts"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open ${a.type==='pdf'?'PDF':'full size'} in a new tab</a></div>
+      <div class="acts edit"><button class="btn pri" type="button" data-act="editArt">Edit details &amp; tags</button>${a.type==='image'?'<button class="btn" type="button" data-act="setPic">Use as profile picture</button>':''}<button class="btn danger" type="button" data-act="delArt">Delete</button></div>
+    </aside></div></div></section>`}
+function tagBox(sel){return `<fieldset><legend>Who's in it</legend><input type="search" id="tagq" placeholder="Filter names" aria-label="Filter names"><div class="tagbox">${D.people.slice().sort((a,b)=>fullName(a).localeCompare(fullName(b))).map(p=>`<label class="chk tg" data-n="${esc(fullName(p).toLowerCase())}"><input type="checkbox" name="tag" value="${esc(p.id)}" ${sel.includes(p.id)?'checked':''}>${av(p)}${esc(fullName(p))}</label>`).join('')||'<p class="none">Add people to the tree first.</p>'}</div></fieldset>`}
+function openArt(id,preset={}){const a=id?artOf(id):null,isNew=!a,dlg=$('#dlg');
+  dlg.innerHTML=`<form id="af" novalidate><div class="dh"><h2>${isNew?'Add to the archive':'Edit archive item'}</h2></div><div class="db">
+    <label>${isNew?'Files':'Replace the file'}<small>${isNew?'images or PDFs; choose several at once if you like':'optional: leave empty to keep the current file'}</small><input type="file" id="afIn" accept="image/*,application/pdf,.pdf" ${isNew?'multiple':''}></label>
+    <ul class="flist" id="afList"></ul>
+    <label id="afT">Title<small id="afTn">${isNew?'with several files, each takes its file name':''}</small><input type="text" name="title" value="${esc(a?a.title:'')}"></label>
+    <label>Date<small>e.g. Summer 1952, or 3 May 1921</small><input type="text" name="date" value="${esc(a?a.date:'')}"></label>
+    <label>Notes<textarea name="notes">${esc(a?a.notes:'')}</textarea></label>
+    ${tagBox(a?a.tags:[preset.tag].filter(Boolean))}
+    <p class="note" style="margin:0">Files go in your repository's files folder and are public like the rest of the site.</p>
+  </div><div class="df"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn pri" type="submit">${isNew?'Add':'Save changes'}</button></div></form>`;
+  dlg.showModal();const f=$('#af'),fin=$('#afIn');
+  $('#cancel').onclick=()=>dlg.close();
+  $('#tagq').oninput=e=>{const t=e.target.value.toLowerCase();f.querySelectorAll('.tg').forEach(l=>l.hidden=!!t&&!l.dataset.n.includes(t))};
+  fin.onchange=()=>{const fs=[...fin.files];$('#afList').innerHTML=fs.map(x=>`<li>${esc(x.name)} · ${(x.size/1048576).toFixed(1)} MB</li>`).join('');
+    if(isNew&&fs.length===1&&!f.title.value)f.title.value=fs[0].name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');f.title.disabled=isNew&&fs.length>1};
+  f.onsubmit=e=>{e.preventDefault();const F=new FormData(f),fs=[...fin.files],tags=F.getAll('tag');
+    if(isNew&&!fs.length){toast('Choose at least one image or PDF.');return}
+    for(const x of fs){const ok=/^image\//.test(x.type)||x.type==='application/pdf'||/\.pdf$/i.test(x.name);if(!ok){toast(x.name+' is not an image or PDF.',4000);return}
+      if(x.size>25*1048576){toast(x.name+' is over 25 MB, the most GitHub accepts through the website.',5000);return}}
+    const kind=x=>(x.type==='application/pdf'||/\.pdf$/i.test(x.name))?'pdf':'image';
+    const base={date:F.get('date').trim(),notes:F.get('notes').trim(),tags};
+    let go=null;
+    if(isNew){fs.forEach(x=>{const path=newPath('files',x.name);addPending(path,x);const n={id:'a'+Math.random().toString(36).slice(2,9),file:path,type:kind(x),title:(fs.length>1?'':F.get('title')||'').trim()||x.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '),...base};D.artifacts.push(n);go=n.id});if(fs.length>1)go=null}
+    else{Object.assign(a,base,{title:F.get('title').trim()});if(fs[0]){const old=a.file,path=newPath('files',fs[0].name);addPending(path,fs[0]);a.file=path;a.type=kind(fs[0]);if(!usedPaths().has(old))dropPending(old)}}
+    dlg.close();if(go)location.hash='item-'+go;persist()};
+}
+function confirmDelArt(a){const dlg=$('#dlg');
+  dlg.innerHTML=`<div class="dh"><h2>Delete “${esc(a.title||'Untitled')}”?</h2></div><div class="db"><p>It will be removed from the archive and from everyone's page. The file itself stays in your repository's files folder until you delete it there.</p></div><div class="df"><button class="btn" type="button" id="cancel">Keep it</button><button class="btn pri" type="button" id="yes" style="background:#a3261c">Delete</button></div>`;
+  $('#cancel').onclick=()=>dlg.close();
+  $('#yes').onclick=()=>{D.artifacts=D.artifacts.filter(x=>x.id!==a.id);if(!usedPaths().has(a.file))dropPending(a.file);dlg.close();location.hash='archive';persist()};
+  dlg.showModal()}
+function openSetPic(a){const dlg=$('#dlg'),t=a.tags.map(x=>BY[x]).filter(Boolean),rest=D.people.filter(p=>!a.tags.includes(p.id));
+  const row=p=>`<button type="button" class="ritem" data-pid="${esc(p.id)}" style="width:100%;cursor:pointer;text-align:left">${av(p)}<span><b>${esc(fullName(p))}</b><small>${esc(yrs(p))}</small></span></button>`;
+  dlg.innerHTML=`<div class="dh"><h2>Use as whose profile picture?</h2></div><div class="db">${t.length?`<div class="rlist">${t.map(row).join('')}</div>`:''}${rest.length?`<details ${t.length?'':'open'}><summary style="cursor:pointer;font-weight:600;min-height:32px">${t.length?'Someone not tagged':'Choose a person'}</summary><div class="rlist" style="margin-top:8px">${rest.map(row).join('')}</div></details>`:''}<p class="note" style="margin:0">The whole picture is used, cropped to a circle. For a closer crop, upload a cropped copy from the person's edit form.</p></div><div class="df"><button class="btn" type="button" id="cancel">Cancel</button></div>`;
+  $('#cancel').onclick=()=>dlg.close();
+  dlg.querySelectorAll('[data-pid]').forEach(b=>b.onclick=()=>{const p=BY[b.dataset.pid];p.photo=a.file;dlg.close();persist();toast(fullName(p)+"'s profile picture updated.")});
+  dlg.showModal()}
+addEventListener('keydown',e=>{if($('#artView').hidden||$('#dlg').open||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  if(e.key==='ArrowLeft'&&$('#vPrev'))$('#vPrev').click();if(e.key==='ArrowRight'&&$('#vNext'))$('#vNext').click()});
 
 /* ---------- routing & events ---------- */
 function route(){
   BY=by();
   $('#title').textContent=D.title||'Family tree';document.title=D.title||'Family Tree';
-  const surn=new Set(D.people.map(p=>p.surname).filter(Boolean)).size;
-  $('#stats').textContent=D.people.length?`${D.people.length} ${D.people.length===1?'person':'people'} · ${surn} ${surn===1?'surname':'surnames'}`:'';
+  const surn=new Set(D.people.map(p=>p.surname).filter(Boolean)).size,na=(D.artifacts||[]).length;
+  $('#stats').textContent=D.people.length?`${D.people.length} ${D.people.length===1?'person':'people'} · ${surn} ${surn===1?'surname':'surnames'}${na?` · ${na} in the archive`:''}`:'';
   $('#sampleNote').textContent=D.sample?'Sample family: edit them or start empty from Settings & backup.':'';
-  const h=location.hash.slice(1),m=h.match(/^person-(.+)$/);
-  $('#treeView').hidden=!!m;$('#personView').hidden=!m;
+  const h=location.hash.slice(1),m=h.match(/^person-(.+)$/),ma=h==='archive',mv=h.match(/^item-(.+)$/);
+  $('#treeView').hidden=!!(m||ma||mv);$('#personView').hidden=!m;$('#artView').hidden=!(ma||mv);
   if(!LOADED){$('#canvas').innerHTML='<div class="empty" style="position:static;padding:60px"><p class="note">Loading the family…</p></div>';return}
-  if(m){drawPerson(m[1]);}else{drawTree();drawIndex()}
+  if(m)drawPerson(m[1]);else if(ma)drawArtifacts();else if(mv)drawArtifact(mv[1]);else{drawTree();drawIndex()}
 }
 let lastHash=location.hash;
-addEventListener('hashchange',()=>{const wasPerson=/^#person-/.test(lastHash);lastHash=location.hash;route();if(/^#person-/.test(location.hash))scrollTo(0,0);else if(wasPerson&&route.show){showInTree(route.show);route.show=null}});
+addEventListener('hashchange',()=>{const wasPerson=/^#person-/.test(lastHash);lastHash=location.hash;route();if(/^#(person|item)-/.test(location.hash))scrollTo(0,0);else if(wasPerson&&route.show){showInTree(route.show);route.show=null}});
 document.addEventListener('click',e=>{
   const s=e.target.closest('[data-show]');if(s)route.show=s.dataset.show;
   const b=e.target.closest('[data-act]');if(!b)return;
   const id=(location.hash.match(/^#person-(.+)$/)||[])[1],p=BY[id];
   const a=b.dataset.act;
   if(a==='new')openEdit(null);
+  if(a==='addArt'){openArt(null,{tag:b.dataset.tag||''});return}
+  const am=(location.hash.match(/^#item-(.+)$/)||[])[1],art=am&&artOf(am);
+  if(art){if(a==='editArt')openArt(art.id);if(a==='delArt')confirmDelArt(art);if(a==='setPic')openSetPic(art);return}
   if(!p)return;
   const fp=fullName(p);
   if(a==='edit')openEdit(id);
@@ -462,15 +613,18 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('.find'))res.hi
 
 lastHash=location.hash;
 route();
-$('#upDl').onclick=downloadData;$('#upDis').onclick=discard;
-fetch('data.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(pub=>{
+$('#upDl').onclick=downloadUpdate;$('#upDis').onclick=discard;
+Promise.all([fetch('data.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),IDB.all()]).then(([pub,files])=>{
+  for(const k in files){PEND[k]=files[k];PURL[k]=URL.createObjectURL(files[k])}
   PUB=pub;D=JSON.parse(JSON.stringify(pub));
-  const d=draft(),same=x=>JSON.stringify([x.title,x.people,x.unions]);
+  const d=draft(),same=x=>JSON.stringify([x.title,x.people,x.unions,x.artifacts||[]]);
   if(d&&same(d)===same(pub))LS.set('ft-draft',null);       /* published copy already matches */
   if(draft()&&EDIT&&(d.savedAt||0)>(pub.savedAt||0))D=d;          /* keep this browser's unpublished edits */
   else if(d&&(d.savedAt||0)<=(pub.savedAt||0))LS.set('ft-draft',null); /* already published */
   norm();LOADED=true;route();banner();
-}).catch(()=>{LOADED=true;D={title:'Family tree',people:[],unions:[]};
+  /* forget pending files once GitHub serves them, or once nothing uses them */
+  const u=usedPaths();for(const k of Object.keys(PEND)){if(!u.has(k)){dropPending(k);continue}fetch(k,{method:'HEAD',cache:'no-cache'}).then(r=>{if(r.ok){dropPending(k);banner()}}).catch(()=>{})}
+}).catch(()=>{LOADED=true;D={title:'Family tree',people:[],unions:[],artifacts:[]};
   $('#treeView').hidden=false;$('#personView').hidden=true;
   $('#canvas').innerHTML='';$('#vp').insertAdjacentHTML('afterbegin','<div class="empty" style="z-index:2;background:var(--paper)"><div><h2>The family data could not be loaded</h2><p class="note">This page reads data.json from the same folder. Check data.json is uploaded next to index.html in the repository. If you opened this file from your computer, choose your data.json here:</p><label class="btn" style="display:inline-flex">Choose data.json<input type="file" accept=".json,application/json" id="ldIn" hidden></label></div></div>');
   $('#ldIn').onchange=async e=>{try{PUB=JSON.parse(await e.target.files[0].text());D=JSON.parse(JSON.stringify(PUB));norm();document.querySelector('#vp>.empty').remove();route()}catch(err){toast('That file is not a family tree data.json.')}};
