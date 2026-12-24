@@ -624,7 +624,7 @@ function drawArtifact(id){const v=$('#artView'),a=artOf(id);
     <div class="vgrid"><div class="stage">${a.type==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.title)}"></iframe>`:`<img src="${esc(u)}" alt="${esc(a.title)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">${miss}`}</div>
     <aside><h2>${esc(a.title||'Untitled')}</h2><div class="life">${esc(a.date||'Date unknown')}${a.type==='pdf'?' · PDF':''}</div>
       ${a.notes?`<p class="notes" style="font-size:16px">${esc(a.notes)}</p>`:''}
-      <h3>Who's in it</h3><div class="rlist">${t.map(q=>ritem(q,'')).join('')||'<p class="none">Nobody tagged yet.</p>'}</div>
+      <h3>Tags</h3><div class="rlist">${t.map(q=>ritem(q,'')).join('')||'<p class="none">Nobody tagged yet.</p>'}</div>
       <div class="acts"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open ${a.type==='pdf'?'PDF':'full size'} in a new tab</a></div>
       <div class="acts edit"><button class="btn pri" type="button" data-act="editArt">Edit details &amp; tags</button>${a.type==='image'?'<button class="btn" type="button" data-act="setPic">Use as profile picture</button>':''}<button class="btn danger" type="button" data-act="delArt">Delete</button></div>
     </aside></div></div></section>`}
