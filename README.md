@@ -1,6 +1,6 @@
 This is the home of the egan-family-tree website, an editable repository of our family tree. The website is:
 
-https://egan-family-tree.github.io/#tree
+https://egan-family-tree.github.io
 
 This repository contains the website template **index.html**, an archive folder **files** and a data file **data.json** that defines each individual, each artifact in the archive and the relationships between these.
 
