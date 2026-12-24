@@ -490,7 +490,7 @@ function drawPerson(id){
   <section class="band"><div class="wrap pgrid">
     <div>
       <h3 class="serif" style="font-size:24px">About</h3>
-      <dl class="facts">${fact('Born',place(b))}${fact(living(p)?'Living':'Died',living(p)?(age||'Yes'):place(d)||'Date unknown')}${!living(p)?fact('Age',age.replace('Died aged about ','About ')):''}${fact('Birth surname',p.birthSurname)}${fact('Occupation',p.occupation)}${fact('Sex',{F:'Female',M:'Male',X:'Other'}[p.sex]||'')}</dl>
+      <dl class="facts">${fact('Born',place(b))}${fact(living(p)?'Living':'Died',living(p)?(age||'Yes'):place(d)||'Date unknown')}${!living(p)?fact('Age',age.replace('Died aged about ','About ')):''}${fact('Née',p.birthSurname)}${fact('Occupation',p.occupation)}${fact('Sex',{F:'Female',M:'Male',X:'Other'}[p.sex]||'')}</dl>
       <h3 class="serif" style="font-size:24px;margin-top:26px">Notes</h3>
       ${p.notes?`<p class="notes">${esc(p.notes)}</p>`:'<p class="none">No notes yet.</p>'}
     </div>
@@ -519,10 +519,10 @@ function openEdit(id,preset={}){
   dlg.innerHTML=`<form id="ef" novalidate>
    <div class="dh"><h2>${isNew?esc(preset.heading||'Add a person'):'Edit '+esc(fullName(p))}</h2></div>
    <div class="db">
-    <div class="g3"><label>First name<input type="text" name="first" value="${esc(p.first)}" required></label><label>Middle names<small>optional</small><input type="text" name="middle" value="${esc(p.middle)}"></label><label>Surname<small>current or last known</small><input type="text" name="surname" value="${esc(p.surname)}"></label></div>
-    <div class="g2"><label>Birth surname<small>if different, e.g. maiden name</small><input type="text" name="birthSurname" value="${esc(p.birthSurname)}"></label>
+    <div class="g3"><label>First name<input type="text" name="first" value="${esc(p.first)}" required></label><label>Middle names<input type="text" name="middle" value="${esc(p.middle)}"></label><label>Surname<input type="text" name="surname" value="${esc(p.surname)}"></label></div>
+    <div class="g2"><label>Née<input type="text" name="birthSurname" value="${esc(p.birthSurname)}"></label>
       <label>Sex<select name="sex">${[['','Not recorded'],['F','Female'],['M','Male'],['X','Other']].map(([v,t])=>`<option value="${v}" ${p.sex===v?'selected':''}>${t}</option>`).join('')}</select></label></div>
-    <fieldset><legend>Birth</legend><div class="g2"><label>Date<small>e.g. 4 Mar 1898, or c. 1850</small><input type="text" name="bdate" value="${esc(p.born.date)}"></label><label>Place<input type="text" name="bplace" value="${esc(p.born.place)}"></label></div></fieldset>
+    <fieldset><legend>Birth</legend><div class="g2"><label>Date<input type="text" name="bdate" value="${esc(p.born.date)}"></label><label>Place<input type="text" name="bplace" value="${esc(p.born.place)}"></label></div></fieldset>
     <fieldset><legend>Death</legend><label class="chk"><input type="checkbox" name="deceased" ${p.deceased||p.died.date?'checked':''}>Has died</label><div class="g2"><label>Date<input type="text" name="ddate" value="${esc(p.died.date)}"></label><label>Place<input type="text" name="dplace" value="${esc(p.died.place)}"></label></div></fieldset>
     <label>Occupation<input type="text" name="occupation" value="${esc(p.occupation)}"></label>
     <fieldset><legend>Parents</legend><div class="g2"><label>Parent<select name="par1">${opts(p.parents[0],p.id)}</select></label><label>Parent<select name="par2">${opts(p.parents[1],p.id)}</select></label></div>
@@ -531,7 +531,7 @@ function openEdit(id,preset={}){
     <fieldset><legend>Brothers and sisters</legend><p class="note" style="margin:0">People with the same parents are linked automatically. Tick anyone else who is a brother or sister, for example when their parents aren't in the tree.</p>
       <input type="search" id="sibq" placeholder="Filter names" aria-label="Filter names"><div class="tagbox">${D.people.filter(q=>q.id!==p.id).sort((a,b)=>fullName(a).localeCompare(fullName(b))).map(q=>`<label class="chk tg sg" data-n="${esc(fullName(q).toLowerCase())}"><input type="checkbox" name="sib" value="${esc(q.id)}" ${p.sibs.includes(q.id)||preset.sibOf===q.id?'checked':''}>${av(q)}${esc(fullName(q))}</label>`).join('')||'<p class="none">Nobody else in the tree yet.</p>'}</div></fieldset>
     <fieldset id="pfs"><legend>Partners &amp; marriages</legend>${ps.map((u,i)=>prow(u,i,p.id)).join('')}<div><button class="btn" type="button" id="addProw">+ Add a partner row</button></div></fieldset>
-    <label>Notes<small>stories, records, anything worth keeping</small><textarea name="notes">${esc(p.notes)}</textarea></label>
+    <label>Notes<textarea name="notes">${esc(p.notes)}</textarea></label>
     <fieldset><legend>Profile picture</legend><div class="ph"><span id="phPrev">${av({...p,photo:pendingPhoto})}</span><label class="btn" style="display:inline-flex">Upload a photo<input type="file" accept="image/*" id="phIn" hidden></label><button class="btn" type="button" id="phDel">Remove</button></div>
       ${!isNew&&tagged(p.id).filter(a=>a.type==='image').length?`<div><div class="note" style="margin-bottom:6px">Or pick one of their tagged images:</div><div class="phpick">${tagged(p.id).filter(a=>a.type==='image').map(a=>`<button type="button" data-pick="${esc(a.file)}" title="${esc(a.title)}"><img src="${esc(src(a.file))}" alt=""></button>`).join('')}</div></div>`:''}</fieldset>
    </div>
@@ -675,7 +675,7 @@ function route(){
   BY=by();
   $('#title').textContent=D.title||'Family tree';document.title=D.title||'Family Tree';
   const surn=new Set(D.people.map(p=>p.surname).filter(Boolean)).size,na=(D.artifacts||[]).length;
-  $('#stats').textContent=D.people.length?`${D.people.length} ${D.people.length===1?'person':'people'} · ${surn} ${surn===1?'surname':'surnames'}${na?` · ${na} in the archive`:''}`:'';
+  $('#stats').textContent=D.people.length?`${D.people.length} ${D.people.length===1?'person':'people'} · ${surn} ${surn===1?'surname':'surnames'}${na?` · ${na} items in the archive`:''}`:'';
   $('#sampleNote').textContent=D.sample?'Sample family: edit them or start empty from Settings & backup.':'';
   const h=location.hash.slice(1),m=h.match(/^person-(.+)$/),ma=h==='archive',mv=h.match(/^item-(.+)$/);
   $('#treeView').hidden=!!(m||ma||mv);$('#personView').hidden=!m;$('#artView').hidden=!(ma||mv);
