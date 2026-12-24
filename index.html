@@ -429,7 +429,7 @@ try{Z=+localStorage.getItem('ft-zoom')||0}catch(e){}
 function drawTree(){
   const cv=$('#canvas'),vp=$('#vp');
   if(!D.people.length){LAY=null;$('#sizer').style.cssText='';cv.style.cssText='';
-    cv.innerHTML=`<div class="empty" style="width:${vp.clientWidth-2}px;height:${vp.clientHeight-4}px"><div><h2>No one here yet</h2><p class="note">Start with yourself or the oldest ancestor you know, then add relatives from their page.</p><button class="btn pri edit" type="button" data-act="new">Add the first person</button></div></div>`;return}
+    cv.innerHTML=`<div class="empty" style="width:${vp.clientWidth-2}px;height:${vp.clientHeight-4}px"><button class="btn pri edit" type="button" data-act="new">Add the first person</button></div></div>`;return}
   LAY=layout();const {pos,W,H}=LAY;let paths='';
   paths+=familyLines(pos);
   for(const u of D.unions){const a=pos[u.a],b=pos[u.b];if(!a||!b||a.y!==b.y)continue;
